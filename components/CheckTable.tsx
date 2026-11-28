@@ -106,8 +106,6 @@ function DataCell({ column, r, width }: { column: DataColumn; r: CheckTableRow; 
       )
     case 'availablePickupDate':
       return <td style={widthStyle(width)} className="px-2 py-2 text-slate-600">{fmtDate(r.availablePickupDate)}</td>
-    case 'scheduledPickupDate':
-      return <td style={widthStyle(width)} className="px-2 py-2 text-slate-600">{fmtDate(r.scheduledPickupDate)}</td>
     case 'releasedAt':
       // The app's own timestamp when it has one; otherwise the day the retired
       // register stated, tagged so nobody reads a spreadsheet date as a release

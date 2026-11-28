@@ -28,14 +28,13 @@ export const MAIN_LIST_BINDINGS: Record<SortKey, Binding> = {
   amount: { kind: 'range', from: 'f.amountMin', to: 'f.amountMax', unit: 'amount' },
   status: { kind: 'enum', param: 'f.status' },
   availablePickupDate: day('f.availablePickupDateFrom', 'f.availablePickupDateTo'),
-  scheduledPickupDate: day('f.scheduledPickupDateFrom', 'f.scheduledPickupDateTo'),
   releasedAt: day('releasedFrom', 'releasedTo'),
 }
 
 const KINDS: Record<SortKey, KitColumn['kind']> = {
   checkNumber: 'text', apvNumbers: 'text', poNumbers: 'text', payeeName: 'text',
   companyCode: 'enum', bank: 'enum', checkDate: 'date', amount: 'amount', status: 'enum',
-  availablePickupDate: 'date', scheduledPickupDate: 'date', releasedAt: 'date',
+  availablePickupDate: 'date', releasedAt: 'date',
 }
 
 const STATUSES = DISPLAY_STATUSES
@@ -51,7 +50,7 @@ export function mainListColumns(opts: {
     const kind = KINDS[key]
     const col: KitColumn = { key, label: COLUMN_LABELS[key], kind }
     if (key === 'checkNumber' || key === 'status') col.locked = true
-    if (key === 'availablePickupDate' || key === 'scheduledPickupDate') col.defaultHidden = true
+    if (key === 'availablePickupDate') col.defaultHidden = true
     if (key === 'amount') { col.align = 'right'; col.ops = SERVER_AMOUNT_OPS }
     if (kind === 'date') col.ops = SERVER_DAY_OPS
     if (key === 'companyCode') col.options = opts.options.companies.map((c) => ({ value: c.id, label: c.code }))

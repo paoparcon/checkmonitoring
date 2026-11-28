@@ -54,8 +54,8 @@ export function ReverseReleaseFields({ hasPickupDate, internal }: { hasPickupDat
 
       <p className="text-[11px] text-slate-500">
         {destination === 'READY_FOR_RELEASE'
-          ? 'Returns this check to READY FOR RELEASE, still available to the supplier, and clears any pickup that was booked'
-          : 'Returns this check to SIGNED, withdrawn from the supplier, and clears its availability and any pickup that was booked'}
+          ? 'Returns this check to READY FOR RELEASE, still available to the supplier on its pickup date'
+          : 'Returns this check to SIGNED, withdrawn from the supplier, and clears its pickup date'}
         {/* Rule 2: an INTERNAL cheque never produces a supplier-facing portal
             call; its quiet reversal only lets the bill age again. Stating a
             supplier clause for a payroll or tax cheque would be false. */}

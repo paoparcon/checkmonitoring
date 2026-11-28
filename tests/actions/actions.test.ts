@@ -3,7 +3,7 @@ import { testDb, resetDb } from '../helpers/db'
 import { makeUser, makeCheck } from '../helpers/factory'
 import {
   markSigned, markReadyForRelease, revertAvailability, markReleased,
-  recordClearing, cancelCheck, applyPickupConfirmation, voidCheck,
+  recordClearing, cancelCheck, voidCheck,
   VOID_AFTER_RELEASE_WARNING,
 } from '@/lib/domain/actions'
 import { DomainError } from '@/lib/domain/errors'
@@ -173,12 +173,15 @@ describe('revertAvailability', () => {
     expect(audit?.remarks).toContain('operational circumstances')
   })
 
-  it('clears any supplier-confirmed pickup so no phantom schedule survives', async () => {
+  it('clears a pre-2026-11-28 supplier booking so no phantom schedule survives', async () => {
+    // The portal no longer books a pickup (user ruling 2026-11-28); rows that
+    // carried one before that day are written here as the history they are.
     const user = await makeUser()
     const check = await makeCheck({ status: 'SIGNED' })
     await markReadyForRelease(testDb, { checkId: check.id, userId: user.id, availablePickupDate: PICKUP, now: NOW })
-    await applyPickupConfirmation(testDb, {
-      checkId: check.id, pickupDate: PICKUP, pickupTime: '10:00', pickupRep: 'Juan', confirmedAt: NOW,
+    await testDb.check.update({
+      where: { id: check.id },
+      data: { scheduledPickupDate: PICKUP, scheduledPickupTime: '10:00', pickupRep: 'Juan', portalConfirmedAt: NOW },
     })
     const out = await revertAvailability(testDb, { checkId: check.id, userId: user.id, reason: 'x', now: NOW })
     expect(out.status).toBe('SIGNED')
@@ -250,38 +253,6 @@ describe('revertAvailability', () => {
     await revertAvailability(testDb, { checkId: check.id, userId: user.id, reason: 'x', now: NOW })
 
     expect(await testDb.portalEvent.count({ where: { checkId: check.id } })).toBe(0)
-  })
-})
-
-describe('applyPickupConfirmation', () => {
-  it('moves READY_FOR_RELEASE to SCHEDULED', async () => {
-    const user = await makeUser()
-    const check = await makeCheck({ status: 'SIGNED' })
-    await markReadyForRelease(testDb, { checkId: check.id, userId: user.id, availablePickupDate: PICKUP, now: NOW })
-    const out = await applyPickupConfirmation(testDb, {
-      checkId: check.id, pickupDate: PICKUP, pickupTime: '10:00', pickupRep: 'Juan Dela Cruz', confirmedAt: NOW,
-    })
-    expect(out.status).toBe('SCHEDULED')
-    expect(out.scheduledPickupTime).toBe('10:00')
-    const audit = await testDb.auditLog.findFirstOrThrow({
-      where: { checkId: check.id, action: 'supplier_pickup_confirmed' },
-    })
-    expect(audit.actorType).toBe('SYSTEM')
-  })
-
-  it('cannot mark a check RELEASED', async () => {
-    const user = await makeUser()
-    const check = await makeCheck({ status: 'SIGNED' })
-    await markReadyForRelease(testDb, { checkId: check.id, userId: user.id, availablePickupDate: PICKUP, now: NOW })
-    const out = await applyPickupConfirmation(testDb, { checkId: check.id, pickupDate: PICKUP, confirmedAt: NOW })
-    expect(out.status).toBe('SCHEDULED')
-  })
-
-  it('refuses to confirm against a check that is not available', async () => {
-    const check = await makeCheck({ status: 'SIGNED' })
-    await expect(applyPickupConfirmation(testDb, {
-      checkId: check.id, pickupDate: PICKUP, confirmedAt: NOW,
-    })).rejects.toBeInstanceOf(DomainError)
   })
 })
 

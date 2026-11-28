@@ -94,7 +94,7 @@ describe('dbOrderBy', () => {
   it('puts nulls last on every nullable column, both ways', () => {
     expect(dbOrderBy('amount', 'asc')[0]).toEqual({ amount: { sort: 'asc', nulls: 'last' } })
     expect(dbOrderBy('payeeName', 'desc')[0]).toEqual({ payeeName: { sort: 'desc', nulls: 'last' } })
-    expect(dbOrderBy('scheduledPickupDate', 'desc')[0]).toEqual({ scheduledPickupDate: { sort: 'desc', nulls: 'last' } })
+    expect(dbOrderBy('availablePickupDate', 'desc')[0]).toEqual({ availablePickupDate: { sort: 'desc', nulls: 'last' } })
   })
 
   it('orders the company by its code and the status by the ladder', () => {

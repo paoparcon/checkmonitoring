@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { testDb, resetDb } from '../helpers/db'
 import { makeUser, makeCheck } from '../helpers/factory'
 import {
-  markReadyForRelease, markReleased, applyPickupConfirmation, reverseRelease,
+  markReadyForRelease, markReleased, reverseRelease,
 } from '@/lib/domain/actions'
 
 const NOW = new Date('2026-09-01T13:32:00+08:00')
@@ -58,14 +58,16 @@ describe('reverseRelease — the happy path', () => {
     expect(out.remarks).toBe('Handed to the courier')
   })
 
-  it('clears a collection the supplier had booked', async () => {
-    // The honest path: available → booked in the portal (SCHEDULED) → released
-    // from SCHEDULED, which the ladder allows → reversed.
+  it('clears a collection the supplier had booked before 2026-11-28', async () => {
+    // The path such a row took: available → booked in the portal (SCHEDULED,
+    // possible until user ruling 2026-11-28) → released from SCHEDULED, which
+    // the ladder still allows → reversed. The booking is written as history.
     const user = await makeUser()
     const check = await makeCheck({ status: 'SIGNED', eligibility: 'SUPPLIER' })
     await markReadyForRelease(testDb, { checkId: check.id, userId: user.id, availablePickupDate: PICKUP, now: NOW })
-    await applyPickupConfirmation(testDb, {
-      checkId: check.id, pickupDate: PICKUP, pickupTime: '10:00', pickupRep: 'Juan', confirmedAt: NOW,
+    await testDb.check.update({
+      where: { id: check.id },
+      data: { status: 'SCHEDULED', scheduledPickupDate: PICKUP, scheduledPickupTime: '10:00', pickupRep: 'Juan', portalConfirmedAt: NOW },
     })
     await markReleased(testDb, { checkId: check.id, userId: user.id, now: NOW })
     const admin = await makeUser('FINANCE_ADMIN')

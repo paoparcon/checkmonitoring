@@ -83,6 +83,9 @@ not the array length. This response is the natural source for the unmatched queu
 
 ## Pickup confirmation must be polled, not received
 
+> Superseded 2026-11-28: the route below no longer exists. The portal takes no pickup booking
+> (user ruling 2026-11-28); Finance's `availablePickupDate` is the date the payee is told.
+
 `POST /api/checks/:id/confirm-pickup` opens with:
 
 ```js

@@ -32,14 +32,14 @@ describe('parseColumnFilters', () => {
     const r = parseColumnFilters(read({
       'f.checkNumber': ' 600 ', 'f.apv': 'st04', 'f.po': 'PO-1', 'f.payee': 'henkel',
       'f.checkDateFrom': '2026-09-01', 'f.checkDateTo': '2026-09-30',
-      'f.availablePickupDateFrom': '2026-09-02', 'f.scheduledPickupDateTo': '2026-09-03',
+      'f.availablePickupDateFrom': '2026-09-02', 'f.availablePickupDateTo': '2026-09-03',
       'f.amountMin': '1,000', 'f.amountMax': '5000.50',
     }), { statusApplies: false })
     expect(r.errors).toEqual({})
     expect(r.filters).toEqual({
       checkNumberContains: '600', apvContains: 'st04', poContains: 'PO-1', payeeContains: 'henkel',
       from: new Date('2026-08-31T16:00:00.000Z'), to: new Date('2026-09-30T15:59:59.999Z'),
-      availableFrom: new Date('2026-09-01T16:00:00.000Z'), pickupTo: new Date('2026-09-03T15:59:59.999Z'),
+      availableFrom: new Date('2026-09-01T16:00:00.000Z'), availableTo: new Date('2026-09-03T15:59:59.999Z'),
       amountMin: '1000', amountMax: '5000.50',
     })
     expect(r.values['f.checkNumber']).toBe('600')

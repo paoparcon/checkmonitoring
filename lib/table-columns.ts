@@ -20,7 +20,6 @@ export const COLUMN_KEYS = [
   'amount',
   'status',
   'availablePickupDate',
-  'scheduledPickupDate',
   'releasedAt',
   'action',
 ] as const
@@ -39,7 +38,6 @@ export const COLUMN_LABELS: Record<ColumnKey, string> = {
   amount: 'AMOUNT',
   status: 'STATUS',
   availablePickupDate: 'AVAILABLE DATE',
-  scheduledPickupDate: 'PICKUP SCHEDULE',
   // When the release was recorded HERE. Blank on every release the register
   // load imported or a catch-up moved — that is the fact, not a gap to fill.
   releasedAt: 'DATE RELEASED',
@@ -50,8 +48,13 @@ export const COLUMN_LABELS: Record<ColumnKey, string> = {
  * Hidden until shown in Column Configuration (client, 2026-10-06: "the columns still scroll
  * sideways, hide some by default"). Still offered there and in the export;
  * only the default is narrower.
+ *
+ * PICKUP SCHEDULE (`scheduledPickupDate`) left the set on 2026-11-28: the
+ * Supplier Portal no longer takes a pickup booking (user ruling 2026-11-28 —
+ * Finance sets the date, the payee is told), so the column could never fill
+ * again. A saved layout that still names it is dropped by `sanitizeLayout`.
  */
-const HIDDEN_BY_DEFAULT: readonly ColumnKey[] = ['availablePickupDate', 'scheduledPickupDate']
+const HIDDEN_BY_DEFAULT: readonly ColumnKey[] = ['availablePickupDate']
 
 /**
  * What the table renders before any preference has loaded — every column but

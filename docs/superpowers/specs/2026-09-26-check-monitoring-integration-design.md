@@ -270,6 +270,11 @@ reports the worker outcome; `/admin/portal` is admin-only. `npx tsc --noEmit` cl
 Pickup confirmations flowing back to Check Monitoring (`SCHEDULED`); a pull/reconciliation
 feed; removing the Excel import; staff email.
 
+> 2026-11-28: there are no pickup confirmations to flow back any more. The payee does not
+> choose the pickup date; `availablePickupDate` (set by the Finance Admin) is the date they
+> are told, and the portal's confirm-pickup form and route were removed (user ruling 2026-11-28).
+> `applyPickupConfirmation` went with them; `SCHEDULED` is history.
+
 ## Addendum 2026-10-02: the RECEIPT kind and outbox lanes
 
 A new outbox kind, `RECEIPT`, carries the supplier's receipt (OR/CR reference, type, optional

@@ -24,7 +24,6 @@ export const F_PARAMS = [
   'f.checkNumber', 'f.apv', 'f.po', 'f.payee', 'f.status',
   'f.checkDateFrom', 'f.checkDateTo',
   'f.availablePickupDateFrom', 'f.availablePickupDateTo',
-  'f.scheduledPickupDateFrom', 'f.scheduledPickupDateTo',
   'f.amountMin', 'f.amountMax',
 ] as const
 export type FParam = (typeof F_PARAMS)[number]
@@ -45,7 +44,6 @@ export const COLUMN_FILTER_PARAMS = {
   amount: ['f.amountMin', 'f.amountMax'],
   status: ['f.status'],
   availablePickupDate: ['f.availablePickupDateFrom', 'f.availablePickupDateTo'],
-  scheduledPickupDate: ['f.scheduledPickupDateFrom', 'f.scheduledPickupDateTo'],
   releasedAt: ['releasedFrom', 'releasedTo'],
 } as const satisfies Record<SortKey, readonly string[]>
 
@@ -60,7 +58,6 @@ const PARAM_LABELS: Record<string, string> = {
   'f.checkNumber': 'CHECK NUMBER', 'f.apv': 'APV NUMBER', 'f.po': 'PO NUMBER', 'f.payee': 'SUPPLIER NAME',
   'f.status': 'STATUS', 'f.checkDateFrom': 'CHECK DATE (FROM)', 'f.checkDateTo': 'CHECK DATE (TO)',
   'f.availablePickupDateFrom': 'AVAILABLE DATE (FROM)', 'f.availablePickupDateTo': 'AVAILABLE DATE (TO)',
-  'f.scheduledPickupDateFrom': 'PICKUP SCHEDULE (FROM)', 'f.scheduledPickupDateTo': 'PICKUP SCHEDULE (TO)',
   'f.amountMin': 'AMOUNT (MIN)', 'f.amountMax': 'AMOUNT (MAX)',
   releasedFrom: 'DATE RELEASED (FROM)', releasedTo: 'DATE RELEASED (TO)',
 }
@@ -135,8 +132,6 @@ export function parseColumnFilters(
     to: day('f.checkDateTo', 'end'),
     availableFrom: day('f.availablePickupDateFrom', 'start'),
     availableTo: day('f.availablePickupDateTo', 'end'),
-    pickupFrom: day('f.scheduledPickupDateFrom', 'start'),
-    pickupTo: day('f.scheduledPickupDateTo', 'end'),
     amountMin: amount('f.amountMin'),
     amountMax: amount('f.amountMax'),
   }
@@ -178,7 +173,6 @@ export function describeColumnFilters(values: Readonly<Record<string, string>>):
     parts.push(`STATUS: ${values['f.status'].split(',').map((s) => s.trim().replace(/_/g, ' ')).filter(Boolean).join(', ')}`)
   }
   range('f.availablePickupDateFrom', 'f.availablePickupDateTo', 'AVAILABLE DATE')
-  range('f.scheduledPickupDateFrom', 'f.scheduledPickupDateTo', 'PICKUP SCHEDULE')
   return parts
 }
 

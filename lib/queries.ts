@@ -31,8 +31,6 @@ export type ColumnFilters = {
   to?: Date
   availableFrom?: Date
   availableTo?: Date
-  pickupFrom?: Date
-  pickupTo?: Date
   amountMin?: string
   amountMax?: string
 }
@@ -154,7 +152,7 @@ export function columnFilterFields(c: ColumnFilters): ColumnFilters {
   const out: ColumnFilters = {
     checkNumberContains: c.checkNumberContains, apvContains: c.apvContains, poContains: c.poContains,
     payeeContains: c.payeeContains, from: c.from, to: c.to,
-    availableFrom: c.availableFrom, availableTo: c.availableTo, pickupFrom: c.pickupFrom, pickupTo: c.pickupTo,
+    availableFrom: c.availableFrom, availableTo: c.availableTo,
     amountMin: c.amountMin, amountMax: c.amountMax,
   }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as ColumnFilters
@@ -543,9 +541,6 @@ function buildWhere(filters: CheckFilters, extraSearch: readonly Prisma.CheckWhe
   if (filters.availableFrom || filters.availableTo) {
     where.availablePickupDate = { gte: filters.availableFrom, lte: filters.availableTo }
   }
-  if (filters.pickupFrom || filters.pickupTo) {
-    where.scheduledPickupDate = { gte: filters.pickupFrom, lte: filters.pickupTo }
-  }
   // Decimal strings, straight through — Prisma takes a string for a Decimal
   // bound, and a JS number would be rule 8 broken one step from the database.
   // A cheque with no amount satisfies no bound and drops out, which is right:
@@ -932,7 +927,6 @@ export type CheckTableRow = {
   /** Finance marked it STALED (2026-10-06); shown as a tag beside the status. */
   isStale: boolean
   availablePickupDate: Date | null
-  scheduledPickupDate: Date | null
   /** When the release was recorded here; null for every release that was not. */
   releasedAt: Date | null
   /** The register's stated release day, when the app recorded no release. Shown tagged REGISTER. */
@@ -1006,7 +1000,6 @@ export function toTableRow(r: CheckRow): CheckTableRow {
     isCheque: r.isCheque,
     isStale: r.isStale,
     availablePickupDate: r.availablePickupDate,
-    scheduledPickupDate: r.scheduledPickupDate,
     releasedAt: r.releasedAt,
     statedReleaseDate: r.statedReleaseDate,
     orNumber: r.orNumber,

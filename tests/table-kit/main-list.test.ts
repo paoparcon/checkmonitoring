@@ -21,11 +21,11 @@ describe('main list bindings', () => {
 })
 
 describe('mainListColumns', () => {
-  it('has every data column, CHECK NUMBER and STATUS locked, the pickup dates hidden by default', () => {
+  it('has every data column, CHECK NUMBER and STATUS locked, AVAILABLE DATE hidden by default', () => {
     const cols = mainListColumns({ options: OPTIONS, showStatus: true, showReleasedRange: true })
     expect(cols.map((c) => c.key)).toEqual([...SORT_KEYS])
     expect(cols.filter((c) => c.locked).map((c) => c.key)).toEqual(['checkNumber', 'status'])
-    expect(cols.filter((c) => c.defaultHidden).map((c) => c.key)).toEqual(['availablePickupDate', 'scheduledPickupDate'])
+    expect(cols.filter((c) => c.defaultHidden).map((c) => c.key)).toEqual(['availablePickupDate'])
   })
 
   it('offers company and bank by id, with their codes as labels', () => {

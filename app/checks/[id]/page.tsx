@@ -236,8 +236,10 @@ export default async function CheckDetailPage({ params }: { params: Promise<{ id
           <Field label="SIGNED DATE/TIME" value={fmtDateTime(check.signedAt)} />
           <Field label="READY BY" value={check.readyBy?.name ?? '—'} />
           <Field label="READY DATE/TIME" value={fmtDateTime(check.readyAt)} />
+          {/* The pickup date is Finance's. The portal never books one (user
+              ruling 2026-11-28), so the SUPPLIER PICKUP SCHEDULE row that stood
+              here could never fill and is gone. */}
           <Field label="AVAILABLE PICKUP DATE" value={fmtDate(check.availablePickupDate)} />
-          <Field label="SUPPLIER PICKUP SCHEDULE" value={fmtDate(check.scheduledPickupDate)} />
           <Field label="RELEASED BY" value={check.releasedBy?.name ?? '—'} />
           <Field label="RELEASED DATE/TIME" value={fmtDateTime(check.releasedAt)} />
           {/* The supplier's paper and the bank's reference, deliberately two
@@ -357,7 +359,7 @@ export default async function CheckDetailPage({ params }: { params: Promise<{ id
 
         {/* Back down a rung: READY FOR RELEASE -> SIGNED.
             `revertAvailability` has existed since Plan 1 — guarded, audited, and
-            clearing any pickup the portal had booked — with nothing rendering it,
+            clearing the availability — with nothing rendering it,
             so a cheque approved by mistake could only be corrected in the
             database. Client asked for it on 2026-09-10.
 
@@ -380,8 +382,8 @@ export default async function CheckDetailPage({ params }: { params: Promise<{ id
               className="h-10 w-full max-w-md rounded-lg border border-hairline bg-white px-3 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
             <p className="text-[11px] text-slate-500">
               {approvalBy
-                ? `Sends a request to ${approvalBy}. On approval the check returns to SIGNED, any pickup the supplier had booked is cleared, and the portal is told.`
-                : 'Returns this check to SIGNED and clears any pickup the supplier had booked.'}
+                ? `Sends a request to ${approvalBy}. On approval the check returns to SIGNED, its pickup date is cleared, and the portal withdraws it from the supplier.`
+                : 'Returns this check to SIGNED, clears its pickup date and withdraws it from the supplier.'}
             </p>
           </ActionForm>
         )}

@@ -7,8 +7,10 @@ export type CheckStatus =
 export type ClearingStatus = 'NONE' | 'DEPOSITED' | 'ENCASHED' | 'CLEARED'
 
 // A check must be made available before it can be released, so SIGNED has no
-// direct edge to RELEASED. SCHEDULED is optional: suppliers do collect without
-// booking a slot in the portal.
+// direct edge to RELEASED. SCHEDULED is historical: it was the supplier's
+// booking in the portal, and since user ruling 2026-11-28 the portal takes no
+// booking (Finance sets the pickup date, the payee is told). Nothing enters
+// SCHEDULED any more; the edges stay for the rows that reached it before.
 //
 // Acumatica can void a cheque at any point, including after Finance has
 // released it. Refusing that transition would leave this system showing

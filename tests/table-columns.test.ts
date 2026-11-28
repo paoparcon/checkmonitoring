@@ -13,8 +13,9 @@ describe('the column set', () => {
     expect(Object.keys(COLUMN_LABELS).sort()).toEqual([...COLUMN_KEYS].sort())
   })
 
-  it('defaults to every column but AVAILABLE DATE and PICKUP SCHEDULE', () => {
-    expect(DEFAULT_COLUMNS).toEqual(COLUMN_KEYS.filter((k) => k !== 'availablePickupDate' && k !== 'scheduledPickupDate'))
+  it('defaults to every column but AVAILABLE DATE; PICKUP SCHEDULE is gone (ruling 2026-11-28)', () => {
+    expect(DEFAULT_COLUMNS).toEqual(COLUMN_KEYS.filter((k) => k !== 'availablePickupDate'))
+    expect(COLUMN_KEYS).not.toContain('scheduledPickupDate')
   })
 })
 

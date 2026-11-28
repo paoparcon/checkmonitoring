@@ -1110,14 +1110,6 @@ describe('listChecks sort', () => {
     expect(await sorted('availablePickupDate', 'desc')).toEqual(DESC)
   })
 
-  it('PICKUP SCHEDULE', async () => {
-    const [a, b] = await three({}, {}, {})
-    await testDb.check.update({ where: { id: a.id }, data: { scheduledPickupDate: new Date('2026-01-01') } })
-    await testDb.check.update({ where: { id: b.id }, data: { scheduledPickupDate: new Date('2026-09-01') } })
-    expect(await sorted('scheduledPickupDate', 'asc')).toEqual(ASC)
-    expect(await sorted('scheduledPickupDate', 'desc')).toEqual(DESC)
-  })
-
   it('COMPANY, by its code', async () => {
     const [a, b, c] = await three({}, {}, {})
     await testDb.company.update({ where: { id: a.companyId }, data: { code: 'AAA' } })
@@ -1245,14 +1237,12 @@ describe('column filters', () => {
     expect(nums(await listChecks(testDb, { amountMin: '500.01' }))).toEqual(['6000000033'])
   })
 
-  it('bounds the check, available and pickup dates by Manila day, inclusively', async () => {
-    const a = await makeCheck({ checkNumber: '6000000041', checkDate: new Date('2026-09-01'), availablePickupDate: new Date('2026-09-05T01:00:00Z') })
+  it('bounds the check and available dates by Manila day, inclusively', async () => {
+    await makeCheck({ checkNumber: '6000000041', checkDate: new Date('2026-09-01'), availablePickupDate: new Date('2026-09-05T01:00:00Z') })
     await makeCheck({ checkNumber: '6000000042', checkDate: new Date('2026-09-02'), availablePickupDate: new Date('2026-09-06T01:00:00Z') })
-    await testDb.check.update({ where: { id: a.id }, data: { scheduledPickupDate: new Date('2026-09-07T03:00:00Z') } })
     const day = (d: string) => ({ start: manilaDayStart(d), end: manilaDayEnd(d) })
     expect(nums(await listChecks(testDb, { from: day('2026-09-01').start, to: day('2026-09-01').end }))).toEqual(['6000000041'])
     expect(nums(await listChecks(testDb, { availableFrom: day('2026-09-06').start }))).toEqual(['6000000042'])
-    expect(nums(await listChecks(testDb, { pickupTo: day('2026-09-07').end }))).toEqual(['6000000041'])
   })
 
   it('narrows within the view and the search rather than widening past them', async () => {

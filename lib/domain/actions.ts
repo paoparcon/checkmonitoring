@@ -604,8 +604,9 @@ export async function revertAvailability(
     const route = portalRoute(check.eligibility as Eligibility)
     const pushes = route !== null
 
-    // Clearing the confirmation matters: a stale pickup date on a check that is
-    // no longer available shows up as a phantom schedule on the dashboard.
+    // Clearing the (historical, pre-2026-11-28) confirmation matters: a stale
+    // pickup date on a check that is no longer available shows up as a phantom
+    // schedule on the dashboard.
     const updated = await tx.check.update({
       where: { id: check.id },
       data: {
@@ -797,33 +798,15 @@ export async function reverseRelease(
   })
 }
 
-export async function applyPickupConfirmation(
-  db: Db,
-  args: { checkId: string; pickupDate: Date; pickupTime?: string; pickupRep?: string; confirmedAt: Date },
-): Promise<Check> {
-  return inTx(db, async (tx) => {
-    const check = await load(tx, args.checkId)
-    // A portal message may only move READY_FOR_RELEASE -> SCHEDULED. It can
-    // never release a check: physical release is Finance-only.
-    assertTransition(check.status as CheckStatus, 'SCHEDULED')
-    const updated = await tx.check.update({
-      where: { id: check.id },
-      data: {
-        status: 'SCHEDULED',
-        scheduledPickupDate: args.pickupDate,
-        scheduledPickupTime: args.pickupTime ?? null,
-        pickupRep: args.pickupRep ?? null,
-        portalConfirmedAt: args.confirmedAt,
-      },
-    })
-    await writeAudit(tx, {
-      checkId: check.id, actorType: 'SYSTEM', action: 'supplier_pickup_confirmed',
-      details: { pickupDate: args.pickupDate.toISOString(), pickupTime: args.pickupTime ?? null },
-      remarks: args.pickupDate.toISOString().slice(0, 10),
-    })
-    return updated
-  })
-}
+// `applyPickupConfirmation` (READY_FOR_RELEASE -> SCHEDULED on a supplier's
+// booking) was removed on 2026-11-28. It never had a production caller — the
+// portal poller it was written for was never built — and the Supplier Portal
+// no longer takes a booking at all (user ruling 2026-11-28: Finance sets the
+// pickup date, `availablePickupDate`, and the payee is only told). SCHEDULED
+// stays in the ladder for the rows that reached it before that day; nothing
+// enters it now, and `scheduledPickupDate` / `scheduledPickupTime` /
+// `pickupRep` / `portalConfirmedAt` are history columns that the reversals
+// below still clear.
 
 /**
  * The audit row a receipt gets, wherever it was entered.

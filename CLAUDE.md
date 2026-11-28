@@ -199,7 +199,15 @@ These are safety properties, not preferences. Each exists because of a specific 
    or released anything, so a sync that wrote `status` would silently undo a Finance user's work.
    The immutable field list is `IMMUTABLE_ON_UPDATE` in `lib/import/upsert.ts`, with an
    exhaustiveness test that fails when a new `Check` column is added and not classified.
-5. **The portal may never mark a check RELEASED.** Physical release is Finance-only.
+5. **The portal may never mark a check RELEASED.** Physical release is Finance-only. **And the
+   pickup date is Finance-only (user ruling 2026-11-28).** A supplier or broker does not choose
+   when to collect: `availablePickupDate`, typed here on MARK READY (usually a Friday), travels in
+   MARK_AVAILABLE and is the date the portal's bell and email announce ("ready for pickup on
+   Friday, 4 December 2026"). The portal's confirm-pickup form and route are gone, so nothing
+   ever flows back: `applyPickupConfirmation` was removed, nothing enters `SCHEDULED` any more
+   (the ladder keeps it for rows that reached it before), `scheduledPickupDate` /
+   `scheduledPickupTime` / `pickupRep` / `portalConfirmedAt` are history columns the reversals
+   still clear, the PICKUP SCHEDULE column and the SUPPLIER PICKUP SCHEDULE field are gone.
 6. **No delete-user path exists anywhere.** A `User` is referenced by `AuditLog` and five `Check`
    relations; deleting one orphans the record of who released real money. Removal is deactivation,
    and the last active admin cannot be deactivated or demoted.
