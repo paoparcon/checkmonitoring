@@ -462,7 +462,11 @@ only for the checks available for release. I want to have control in this becaus
 communicated in the supplier"*).** The two changes the supplier is told about — MARK READY FOR RELEASE
 (SIGNED → READY_FOR_RELEASE) and REVERT TO SIGNED (READY/SCHEDULED → SIGNED) — go through
 `applyOrRequest` (`lib/domain/availability-approval.ts`) from the check page, the list's bulk bar, AGING
-and the `/admin/import` READY upload. The approver is the setting `approval.availabilityApprover`
+and the `/admin/import` READY upload. **Several approvers since 2026-12-10 (user ruling: "Both of us approve", adding Maureen Felix):** the
+setting keeps its key and stores comma-separated user ids (a single id, the old shape, is a list of one);
+`/admin/settings` shows tick boxes; `loadApprover` returns `approvers` (active ones only, `inactive` counts
+the rest); ANY ONE approver decides a request, each approver's own actions apply at once, and every
+approver gets the `APPROVAL_REQUESTED` notice. Everything below that says "the approver" means any of them. The approver is the setting `approval.availabilityApprover`
 (`/admin/settings`, group APPROVAL, a dropdown of active users; kind `user`, the twelfth knob; NOBODY by
 default, which is **no approval step** — set it after the deploy). With a person set, that person's own
 actions apply at once and everyone else's become an `AvailabilityRequest` (one PENDING per check,

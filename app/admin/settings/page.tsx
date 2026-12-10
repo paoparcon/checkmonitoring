@@ -16,7 +16,7 @@ const GROUPS: { group: SettingGroup; title: string; note?: string }[] = [
   { group: 'CAPS', title: 'CAPS' },
   { group: 'LOGIN', title: 'SIGN-IN AND SIGN-UP THROTTLES', note: 'Sign-in limits can be tightened freely and cannot be loosened past the bound shown. Registrations per address is how many accounts the sign-up page accepts from one connection in an hour.' },
   { group: 'CATEGORIES', title: 'CATEGORIES', note: 'Removing a category does not change what is already recorded; it stops it being chosen from now on.' },
-  { group: 'APPROVAL', title: 'APPROVAL', note: 'Who approves what the Supplier Portal is told. With a person chosen, everyone else\'s MARK READY FOR RELEASE and REVERT TO SIGNED wait on APPROVALS; that person\'s own apply at once. Requests already waiting stay waiting if the person is changed; a Finance Admin can decide them while NOBODY is set.' },
+  { group: 'APPROVAL', title: 'APPROVAL', note: 'Who approves what the Supplier Portal is told. With people ticked, everyone else\'s MARK READY FOR RELEASE and REVERT TO SIGNED wait on APPROVALS, and any one of them approves or rejects; their own apply at once. Requests already waiting stay waiting if the people change; a Finance Admin can decide them while nobody is ticked.' },
 ]
 
 export default async function SettingsPage() {

@@ -23,7 +23,7 @@ import { isoDay } from '@/lib/domain/details'
 import { loadSettings } from '@/lib/settings/read'
 import { signAction, releaseAction, revertAction, reverseReleaseAction, removeReceiptAction, revertSignatureAction, restoreCancelledAction } from '../actions'
 import { formatManila } from '@/lib/manila-format'
-import { loadApprover, canDecide } from '@/lib/approvals/approver'
+import { loadApprover, canDecide, isApprover, approverNames } from '@/lib/approvals/approver'
 import { pendingRequestFor } from '@/lib/approvals/queries'
 import { ApprovalDecision } from '@/components/ApprovalDecision'
 
@@ -87,8 +87,8 @@ export default async function CheckDetailPage({ params }: { params: Promise<{ id
   // whether this check has one waiting. `approvalBy` is the name the buttons
   // name when THIS user's action would become a request; null when it applies.
   const [inForce, pendingRequest] = await Promise.all([loadApprover(prisma, settings), pendingRequestFor(prisma, id)])
-  const approvalBy = inForce.approver && inForce.approver.id !== user.id ? inForce.approver.name : null
-  const decides = canDecide(user, inForce.approver)
+  const approvalBy = inForce.approvers.length > 0 && !isApprover(user.id, inForce.approvers) ? approverNames(inForce.approvers) : null
+  const decides = canDecide(user, inForce.approvers)
 
   const check = await prisma.check.findUnique({
     where: { id },
@@ -313,7 +313,7 @@ export default async function CheckDetailPage({ params }: { params: Promise<{ id
               {pendingRequest.requestedBy} requested <strong>{pendingRequest.kind === 'MAKE_AVAILABLE' ? 'READY FOR RELEASE' : 'REVERT TO SIGNED'}</strong>
               {pendingRequest.kind === 'MAKE_AVAILABLE' ? ` with pickup ${pendingRequest.pickupDay ?? '—'}` : `: ${pendingRequest.reason}`}
               {' '}on {fmtDateTime(pendingRequest.requestedAt)}.
-              {inForce.approver ? ` ${inForce.approver.name} decides.` : ' No approver is set; a Finance Admin decides.'}
+              {inForce.approvers.length > 0 ? ` ${approverNames(inForce.approvers)} decides.` : ' No approver is set; a Finance Admin decides.'}
               {' '}The check does not move, and the supplier is not told, until it is approved.
             </p>
             {decides

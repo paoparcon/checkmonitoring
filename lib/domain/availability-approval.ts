@@ -1,7 +1,7 @@
 import type { AvailabilityRequest, Check, Prisma, PrismaClient } from '@prisma/client'
 import { writeAudit } from '@/lib/audit'
 import { loadSettings } from '@/lib/settings/read'
-import { loadApprover, canDecide, type Approver } from '@/lib/approvals/approver'
+import { loadApprover, canDecide, isApprover, approverNames, type Approver } from '@/lib/approvals/approver'
 import { DomainError } from './errors'
 import {
   markReadyForRelease, revertAvailability, REVERTABLE_STATUSES, type ActionSource, type ApprovalRef,
@@ -11,17 +11,19 @@ import { assertReleasable, assertTransition, checkReadyForRelease, type CheckSta
 type Db = PrismaClient | Prisma.TransactionClient
 
 /**
- * AVAILABILITY CHANGES ARE APPROVED BY ONE PERSON (spec
+ * AVAILABILITY CHANGES ARE APPROVED (spec
  * 2026-11-05-availability-approval-design.md; user ruling the same day: "all
  * should be approved by Paolo Parcon … I want to have control in this because
- * these are also communicated in the supplier").
+ * these are also communicated in the supplier"). Since 2026-12-10 ("Both of
+ * us approve", adding Maureen Felix) the setting names several people, and any
+ * ONE of them decides a request; each one's own actions apply at once.
  *
  * Two changes are told to the supplier: making a check available (SIGNED →
  * READY_FOR_RELEASE) and taking it back (READY_FOR_RELEASE / SCHEDULED →
- * SIGNED). When `approval.availabilityApprover` names a person and the actor
- * is somebody else, the change becomes an `AvailabilityRequest` instead of a
+ * SIGNED). When `approval.availabilityApprover` names people and the actor
+ * is none of them, the change becomes an `AvailabilityRequest` instead of a
  * write to the check: the check does not move, the portal hears nothing, and
- * the approver applies or rejects it. The approver's own actions, and every
+ * an approver applies or rejects it. An approver's own actions, and every
  * action while nobody is set, apply at once through the domain exactly as
  * before — `applyOrRequest` is the one place that decides which.
  *
@@ -54,8 +56,8 @@ export type RequestArgs = {
 
 export type GateArgs = Omit<RequestArgs, 'requesterId'> & {
   actor: { id: string }
-  /** The approver in force (`loadApprover`), or null: nobody, no approval step. */
-  approver: Approver | null
+  /** The approvers in force (`loadApprover`); empty: nobody, no approval step. */
+  approvers: readonly Approver[]
 }
 
 export type GateOutcome =
@@ -163,11 +165,11 @@ export async function requestAvailabilityChange(db: Db, args: RequestArgs): Prom
 }
 
 /**
- * THE GATE. Nobody set, or the actor IS the approver → the domain action, as
+ * THE GATE. Nobody set, or the actor IS an approver → the domain action, as
  * before this spec. Anybody else → a request. The caller reports which.
  */
 export async function applyOrRequest(db: Db, args: GateArgs): Promise<GateOutcome> {
-  const direct = args.approver === null || args.approver.id === args.actor.id
+  const direct = args.approvers.length === 0 || isApprover(args.actor.id, args.approvers)
   if (direct) {
     const run = async (tx: Prisma.TransactionClient) => {
       // A check with a request waiting is decided on APPROVALS, not acted on
@@ -205,14 +207,14 @@ async function loadPending(tx: Prisma.TransactionClient, requestId: string) {
 
 /**
  * Who may decide, judged inside the transaction against the setting as it is
- * NOW — the server action checks too, but it is an HTTP endpoint. The approver
+ * NOW — the server action checks too, but it is an HTTP endpoint. Any approver
  * in force decides; when nobody is set, a Finance Admin may close what is left.
  */
 async function assertDecider(tx: Prisma.TransactionClient, actor: Decider): Promise<void> {
-  const { approver } = await loadApprover(tx, await loadSettings(tx))
-  if (!canDecide(actor, approver)) {
+  const { approvers } = await loadApprover(tx, await loadSettings(tx))
+  if (!canDecide(actor, approvers)) {
     throw new DomainError('NOT_APPROVER',
-      approver ? `Only ${approver.name} can approve or reject availability changes.` : 'Only a Finance Admin can decide this request while no approver is set.')
+      approvers.length > 0 ? `Only ${approverNames(approvers)} can approve or reject availability changes.` : 'Only a Finance Admin can decide this request while no approver is set.')
   }
 }
 

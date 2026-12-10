@@ -4,7 +4,7 @@ import { prisma } from '@/lib/db'
 import { requireUser } from '@/lib/auth'
 import { markSigned, markReleased, releaseDirectly, recordReceipt, revertSignature } from '@/lib/domain/actions'
 import { applyOrRequest, type AvailabilityKind } from '@/lib/domain/availability-approval'
-import { loadApprover, type Approver } from '@/lib/approvals/approver'
+import { loadApprover, approverNames, type Approver } from '@/lib/approvals/approver'
 import { notifyApprovalRequested } from '@/lib/notifications/approvals'
 import { isoDay } from '@/lib/domain/details'
 import { parseSelection } from '@/lib/bulk'
@@ -143,11 +143,11 @@ export async function bulkReadyForReleaseAction(formData: FormData): Promise<Bul
  */
 async function gatedBatch(
   user: { id: string; name: string }, checkIds: string[], kind: AvailabilityKind,
-  fields: { availablePickupDate?: Date; reason?: string }, inForce: { approver: Approver | null },
+  fields: { availablePickupDate?: Date; reason?: string }, inForce: { approvers: readonly Approver[] },
 ): Promise<BulkActionResult> {
   const now = new Date()
   const result = await runEach(prisma, checkIds, async (checkId) => {
-    const o = await applyOrRequest(prisma, { kind, checkId, actor: user, approver: inForce.approver, now, ...fields })
+    const o = await applyOrRequest(prisma, { kind, checkId, actor: user, approvers: inForce.approvers, now, ...fields })
     return o.applied ? {} : { requested: true }
   })
   if (!result.ok) return result
@@ -155,12 +155,12 @@ async function gatedBatch(
   const waiting = result.outcomes.filter((o) => o.ok && o.requested).map((o) => o.checkId)
   // One notification for the batch, over the checks that moved (spec 2026-10-16).
   if (kind === 'MAKE_AVAILABLE') await notifyReady(prisma, user, moved)
-  if (waiting.length > 0 && inForce.approver) {
+  if (waiting.length > 0 && inForce.approvers.length > 0) {
     await notifyApprovalRequested(prisma, {
-      approverId: inForce.approver.id, requester: user, kind, checkIds: waiting,
+      approverIds: inForce.approvers.map((a) => a.id), requester: user, kind, checkIds: waiting,
       pickupDay: fields.availablePickupDate ? isoDay(fields.availablePickupDate) : null, reason: fields.reason ?? null,
     })
-    return { ...result, approverName: inForce.approver.name }
+    return { ...result, approverName: approverNames(inForce.approvers) }
   }
   return result
 }

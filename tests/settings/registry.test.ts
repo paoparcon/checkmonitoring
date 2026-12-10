@@ -102,6 +102,9 @@ describe('parseSettingText — the approver', () => {
   const def = settingDef('approval.availabilityApprover')!
   it("reads an id, reads '' as nobody, and refuses anything that is not an id", () => {
     expect(parseSettingText(def, ' cm1abc_XYZ-9 ')).toEqual({ ok: true, value: 'cm1abc_XYZ-9' })
+    // Several people since 2026-12-10: comma-separated, blanks and repeats folded.
+    expect(parseSettingText(def, 'a1, b2,,a1 ')).toEqual({ ok: true, value: 'a1,b2' })
+    expect(parseSettingText(def, 'a1,not an id').ok).toBe(false)
     expect(parseSettingText(def, '')).toEqual({ ok: true, value: '' })
     expect(parseSettingText(def, 'two words')).toMatchObject({ ok: false })
     expect(parseSettingText(def, 'x'.repeat(65))).toMatchObject({ ok: false })

@@ -17,7 +17,7 @@ import { readReceiptFields } from '@/lib/receipt-form'
 import { notifyReady } from '@/lib/notifications/ready'
 import { notifyApprovalRequested } from '@/lib/notifications/approvals'
 import { loadSettings } from '@/lib/settings/read'
-import { loadApprover } from '@/lib/approvals/approver'
+import { loadApprover, approverNames } from '@/lib/approvals/approver'
 import { applyOrRequest, type AvailabilityKind, type GateOutcome } from '@/lib/domain/availability-approval'
 import { isoDay } from '@/lib/domain/details'
 
@@ -88,12 +88,12 @@ async function gated(
   user: { id: string; name: string }, checkId: string, kind: AvailabilityKind,
   fields: { availablePickupDate?: Date | null; reason?: string },
 ): Promise<ActionResult> {
-  const { approver } = await loadApprover(prisma, await loadSettings(prisma))
+  const { approvers } = await loadApprover(prisma, await loadSettings(prisma))
   // A holder, not a `let`: TypeScript narrows a variable assigned inside a
   // closure to its initial null and reads the branch below as unreachable.
   const box: { outcome: GateOutcome | null } = { outcome: null }
   const result = await run(checkId, async () => {
-    box.outcome = await applyOrRequest(prisma, { kind, checkId, actor: user, approver, now: new Date(), ...fields })
+    box.outcome = await applyOrRequest(prisma, { kind, checkId, actor: user, approvers, now: new Date(), ...fields })
   })
   if (!result.ok || box.outcome === null) return result
   const o = box.outcome
@@ -102,10 +102,10 @@ async function gated(
     return result
   }
   await notifyApprovalRequested(prisma, {
-    approverId: approver!.id, requester: user, kind, checkIds: [checkId],
+    approverIds: approvers.map((a) => a.id), requester: user, kind, checkIds: [checkId],
     pickupDay: fields.availablePickupDate ? isoDay(fields.availablePickupDate) : null, reason: fields.reason ?? null,
   })
-  return { ok: true, requested: { approverName: approver!.name } }
+  return { ok: true, requested: { approverName: approverNames(approvers) } }
 }
 
 export async function readyForReleaseAction(formData: FormData): Promise<ActionResult> {

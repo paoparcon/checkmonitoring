@@ -6,7 +6,7 @@ import {
   REQUESTED_ACTION, APPROVED_ACTION, REJECTED_ACTION, PENDING_KEY,
 } from '@/lib/domain/availability-approval'
 import { markReadyForRelease } from '@/lib/domain/actions'
-import { loadApprover, canDecide, APPROVER_SETTING } from '@/lib/approvals/approver'
+import { loadApprover, canDecide, isApprover, approverNames, approverIds, APPROVER_SETTING } from '@/lib/approvals/approver'
 import { loadSettings } from '@/lib/settings/read'
 
 const NOW = new Date('2026-11-05T09:00:00.000Z')
@@ -79,7 +79,7 @@ describe('applyOrRequest — the gate', () => {
   it('applies at once when nobody is set', async () => {
     const user = await makeUser()
     const check = await makeCheck({ status: 'SIGNED' })
-    const out = await applyOrRequest(testDb, { kind: 'MAKE_AVAILABLE', checkId: check.id, actor: user, approver: null, now: NOW, availablePickupDate: PICKUP })
+    const out = await applyOrRequest(testDb, { kind: 'MAKE_AVAILABLE', checkId: check.id, actor: user, approvers: [], now: NOW, availablePickupDate: PICKUP })
     expect(out.applied).toBe(true)
     expect((await testDb.check.findUniqueOrThrow({ where: { id: check.id } })).status).toBe('READY_FOR_RELEASE')
     expect(await testDb.availabilityRequest.count()).toBe(0)
@@ -91,13 +91,25 @@ describe('applyOrRequest — the gate', () => {
     const inForce = { id: approver.id, name: approver.name, email: approver.email }
     const a = await makeCheck({ status: 'SIGNED' })
     const b = await makeCheck({ status: 'SIGNED' })
-    const own = await applyOrRequest(testDb, { kind: 'MAKE_AVAILABLE', checkId: a.id, actor: approver, approver: inForce, now: NOW, availablePickupDate: PICKUP })
+    const own = await applyOrRequest(testDb, { kind: 'MAKE_AVAILABLE', checkId: a.id, actor: approver, approvers: [inForce], now: NOW, availablePickupDate: PICKUP })
     expect(own.applied).toBe(true)
-    const theirs = await applyOrRequest(testDb, { kind: 'MAKE_AVAILABLE', checkId: b.id, actor: other, approver: inForce, now: NOW, availablePickupDate: PICKUP })
+    const theirs = await applyOrRequest(testDb, { kind: 'MAKE_AVAILABLE', checkId: b.id, actor: other, approvers: [inForce], now: NOW, availablePickupDate: PICKUP })
     expect(theirs.applied).toBe(false)
     expect((await testDb.check.findUniqueOrThrow({ where: { id: a.id } })).status).toBe('READY_FOR_RELEASE')
     expect((await testDb.check.findUniqueOrThrow({ where: { id: b.id } })).status).toBe('SIGNED')
     expect(await testDb.availabilityRequest.count({ where: { checkId: b.id, status: 'PENDING' } })).toBe(1)
+  })
+
+  it('with two approvers, each one applies at once and anybody else requests (2026-12-10)', async () => {
+    const paolo = await makeUser('FINANCE_ADMIN')
+    const maureen = await makeUser()
+    const other = await makeUser()
+    const both = [paolo, maureen].map((u) => ({ id: u.id, name: u.name, email: u.email }))
+    const [a, b, c] = await Promise.all([1, 2, 3].map(() => makeCheck({ status: 'SIGNED' })))
+    expect((await applyOrRequest(testDb, { kind: 'MAKE_AVAILABLE', checkId: a.id, actor: paolo, approvers: both, now: NOW, availablePickupDate: PICKUP })).applied).toBe(true)
+    expect((await applyOrRequest(testDb, { kind: 'MAKE_AVAILABLE', checkId: b.id, actor: maureen, approvers: both, now: NOW, availablePickupDate: PICKUP })).applied).toBe(true)
+    expect((await applyOrRequest(testDb, { kind: 'MAKE_AVAILABLE', checkId: c.id, actor: other, approvers: both, now: NOW, availablePickupDate: PICKUP })).applied).toBe(false)
+    expect(await testDb.availabilityRequest.count({ where: { status: 'PENDING' } })).toBe(1)
   })
 
   it('gates a withdrawal the same way', async () => {
@@ -105,7 +117,7 @@ describe('applyOrRequest — the gate', () => {
     const other = await makeUser()
     const check = await makeCheck({ status: 'SIGNED', eligibility: 'SUPPLIER' })
     await markReadyForRelease(testDb, { checkId: check.id, userId: approver.id, availablePickupDate: PICKUP, now: NOW })
-    const out = await applyOrRequest(testDb, { kind: 'WITHDRAW', checkId: check.id, actor: other, approver: { id: approver.id, name: approver.name, email: approver.email }, now: LATER, reason: 'Pulled from the list' })
+    const out = await applyOrRequest(testDb, { kind: 'WITHDRAW', checkId: check.id, actor: other, approvers: [{ id: approver.id, name: approver.name, email: approver.email }], now: LATER, reason: 'Pulled from the list' })
     expect(out.applied).toBe(false)
     const after = await testDb.check.findUniqueOrThrow({ where: { id: check.id } })
     expect(after).toMatchObject({ status: 'READY_FOR_RELEASE', availablePickupDate: PICKUP })
@@ -233,27 +245,73 @@ describe('rejectAvailabilityRequest', () => {
   })
 })
 
+describe('two approvers decide (2026-12-10)', () => {
+  it('either one approves; the other is then refused REQUEST_DECIDED; a third user is refused', async () => {
+    const paolo = await makeUser('FINANCE_ADMIN')
+    const maureen = await makeUser()
+    const requester = await makeUser()
+    await setApprover(`${paolo.id},${maureen.id}`)
+    const one = await makeCheck({ status: 'SIGNED', eligibility: 'SUPPLIER' })
+    const two = await makeCheck({ status: 'SIGNED', eligibility: 'SUPPLIER' })
+    const r1 = await requestAvailabilityChange(testDb, { kind: 'MAKE_AVAILABLE', checkId: one.id, requesterId: requester.id, now: NOW, availablePickupDate: PICKUP })
+    const r2 = await requestAvailabilityChange(testDb, { kind: 'MAKE_AVAILABLE', checkId: two.id, requesterId: requester.id, now: NOW, availablePickupDate: PICKUP })
+    await expect(approveAvailabilityRequest(testDb, { requestId: r1.id, actor: decider(requester), now: LATER }))
+      .rejects.toMatchObject({ code: 'NOT_APPROVER' })
+    const byMaureen = await approveAvailabilityRequest(testDb, { requestId: r1.id, actor: decider(maureen), now: LATER })
+    expect(byMaureen.check).toMatchObject({ status: 'READY_FOR_RELEASE', readyById: maureen.id })
+    await expect(approveAvailabilityRequest(testDb, { requestId: r1.id, actor: decider(paolo), now: LATER }))
+      .rejects.toMatchObject({ code: 'REQUEST_DECIDED' })
+    const byPaolo = await rejectAvailabilityRequest(testDb, { requestId: r2.id, actor: decider(paolo), now: LATER, note: 'Not on the list' })
+    expect(byPaolo).toMatchObject({ status: 'REJECTED', decidedById: paolo.id })
+  })
+})
+
 describe('loadApprover and canDecide', () => {
+  it('reads several ids, by name, and ignores the inactive ones', async () => {
+    const paolo = await makeUser('FINANCE_ADMIN')
+    const maureen = await makeUser()
+    const gone = await makeUser()
+    await testDb.user.update({ where: { id: gone.id }, data: { active: false } })
+    await setApprover(`${paolo.id}, ${gone.id},${maureen.id},${paolo.id}`)
+    const inForce = await loadApprover(testDb, await loadSettings(testDb))
+    expect(inForce).toMatchObject({ configured: true, inactive: 1, invalid: false })
+    expect(inForce.approvers.map((a) => a.id).sort()).toEqual([paolo.id, maureen.id].sort())
+  })
+
+  it('approverIds, isApprover and approverNames', () => {
+    expect(approverIds('')).toEqual([])
+    expect(approverIds('a')).toEqual(['a'])
+    expect(approverIds(' a , b,,a ')).toEqual(['a', 'b'])
+    const list = [{ id: 'a', name: 'Maureen Felix', email: '' }, { id: 'b', name: 'Paolo Parcon', email: '' }]
+    expect(isApprover('b', list)).toBe(true)
+    expect(isApprover('c', list)).toBe(false)
+    expect(approverNames([])).toBe('')
+    expect(approverNames(list.slice(0, 1))).toBe('Maureen Felix')
+    expect(approverNames(list)).toBe('Maureen Felix or Paolo Parcon')
+    expect(approverNames([...list, { name: 'X' }])).toBe('Maureen Felix, Paolo Parcon or X')
+  })
+
   it('is nobody when unset, invalid when the id names no active user, and the person otherwise', async () => {
-    expect(await loadApprover(testDb, await loadSettings(testDb))).toEqual({ approver: null, configured: false, invalid: false })
+    expect(await loadApprover(testDb, await loadSettings(testDb))).toEqual({ approvers: [], configured: false, inactive: 0, invalid: false })
     const gone = await makeUser('FINANCE_ADMIN')
     await testDb.user.update({ where: { id: gone.id }, data: { active: false } })
     await setApprover(gone.id)
-    expect(await loadApprover(testDb, await loadSettings(testDb))).toEqual({ approver: null, configured: true, invalid: true })
+    expect(await loadApprover(testDb, await loadSettings(testDb))).toEqual({ approvers: [], configured: true, inactive: 1, invalid: true })
     await setApprover('no-such-user')
     expect((await loadApprover(testDb, await loadSettings(testDb))).invalid).toBe(true)
     const paolo = await makeUser('FINANCE_ADMIN')
     await setApprover(paolo.id)
     expect(await loadApprover(testDb, await loadSettings(testDb))).toEqual({
-      approver: { id: paolo.id, name: paolo.name, email: paolo.email }, configured: true, invalid: false,
+      approvers: [{ id: paolo.id, name: paolo.name, email: paolo.email }], configured: true, inactive: 0, invalid: false,
     })
   })
 
-  it('canDecide: the approver only; a Finance Admin only while nobody is set', () => {
-    const approver = { id: 'a', name: 'A', email: 'a@x' }
-    expect(canDecide({ id: 'a', role: 'FINANCE_USER' }, approver)).toBe(true)
-    expect(canDecide({ id: 'b', role: 'FINANCE_ADMIN' }, approver)).toBe(false)
-    expect(canDecide({ id: 'b', role: 'FINANCE_ADMIN' }, null)).toBe(true)
-    expect(canDecide({ id: 'b', role: 'FINANCE_USER' }, null)).toBe(false)
+  it('canDecide: an approver only; a Finance Admin only while nobody is set', () => {
+    const approvers = [{ id: 'a', name: 'A', email: 'a@x' }, { id: 'm', name: 'M', email: 'm@x' }]
+    expect(canDecide({ id: 'a', role: 'FINANCE_USER' }, approvers)).toBe(true)
+    expect(canDecide({ id: 'm', role: 'FINANCE_USER' }, approvers)).toBe(true)
+    expect(canDecide({ id: 'b', role: 'FINANCE_ADMIN' }, approvers)).toBe(false)
+    expect(canDecide({ id: 'b', role: 'FINANCE_ADMIN' }, [])).toBe(true)
+    expect(canDecide({ id: 'b', role: 'FINANCE_USER' }, [])).toBe(false)
   })
 })

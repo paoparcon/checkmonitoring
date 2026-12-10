@@ -9,20 +9,23 @@ import { safeNotify } from './notify'
  */
 export async function notifyApprovalRequested(
   db: PrismaClient,
-  a: { approverId: string; requester: { name: string }; kind: 'MAKE_AVAILABLE' | 'WITHDRAW'; checkIds: readonly string[]; pickupDay?: string | null; reason?: string | null },
+  a: { approverIds: readonly string[]; requester: { name: string }; kind: 'MAKE_AVAILABLE' | 'WITHDRAW'; checkIds: readonly string[]; pickupDay?: string | null; reason?: string | null },
 ): Promise<void> {
-  if (a.checkIds.length === 0) return
+  if (a.checkIds.length === 0 || a.approverIds.length === 0) return
   try {
     const checks = await db.check.findMany({
       where: { id: { in: [...a.checkIds] } },
       select: { id: true, checkNumber: true, amount: true, currency: true },
       orderBy: { checkNumber: 'asc' },
     })
-    await safeNotify(db, approvalRequestedNotice({
-      approverId: a.approverId, requesterName: a.requester.name, kind: a.kind,
-      checks: checks.map((c) => ({ id: c.id, checkNumber: c.checkNumber, amount: c.amount?.toString() ?? null, currency: c.currency })),
-      pickupDay: a.pickupDay ?? null, reason: a.reason ?? null,
-    }))
+    // Every approver is told (2026-12-10: several approvers, any one decides).
+    for (const approverId of new Set(a.approverIds)) {
+      await safeNotify(db, approvalRequestedNotice({
+        approverId, requesterName: a.requester.name, kind: a.kind,
+        checks: checks.map((c) => ({ id: c.id, checkNumber: c.checkNumber, amount: c.amount?.toString() ?? null, currency: c.currency })),
+        pickupDay: a.pickupDay ?? null, reason: a.reason ?? null,
+      }))
+    }
   } catch (e) {
     console.error('approval-requested notification could not be written:', e instanceof Error ? e.message : e)
   }

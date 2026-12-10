@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { SettingDef } from '@/lib/settings/registry'
 import { updateSettingAction, resetSettingAction, type SettingActionResult } from '@/app/admin/settings/actions'
 
-/** For a `user` setting: who may be chosen. Active users only — the server refuses anyone else. */
+/** For a `user` setting: who may be ticked. Active users only — the server refuses anyone else. */
 export type UserOption = { id: string; name: string; email: string }
 
 /**
@@ -29,11 +29,15 @@ export function SettingsForm({
   const [result, setResult] = useState<SettingActionResult | null>(null)
   const field = 'rounded-lg border border-hairline bg-white px-3 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy'
   const defaultText = def.kind === 'int' ? String(def.default) : def.kind === 'list' ? def.default.join('\n') : 'NOBODY'
+  const chosen = def.kind === 'user' ? text.split(',').map((s) => s.trim()).filter((s) => s !== '') : []
+  const staleIds = users ? chosen.filter((id) => !users.some((u) => u.id === id)) : []
   const defaultLabel = def.kind === 'int' ? `${def.default} ${def.unit}` : def.kind === 'list' ? `${def.default.length} categories` : 'NOBODY — no approval step'
 
   const submit = (action: (f: FormData) => Promise<SettingActionResult>, form: HTMLFormElement) => {
     const f = new FormData(form)
     f.set('key', def.key)
+    // A `user` setting is a list of ticked people (2026-12-10), sent as one comma-separated value.
+    if (def.kind === 'user') f.set('value', f.getAll('approver').map(String).join(','))
     startTransition(async () => {
       const r = await action(f)
       setResult(r)
@@ -58,9 +62,11 @@ export function SettingsForm({
         </p>
       )}
       {/* A stored id that names nobody active: the gate treats it as NOBODY, and the admin should know. */}
-      {def.kind === 'user' && text !== '' && users && !users.some((u) => u.id === text) && (
+      {def.kind === 'user' && users && staleIds.length > 0 && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          The person chosen is no longer an active user, so NOBODY is in force and every availability change applies at once. Choose someone, or reset.
+          {staleIds.length === chosen.length
+            ? 'The people chosen are no longer active users, so NOBODY is in force and every availability change applies at once. Tick someone, or reset.'
+            : `${staleIds.length} of the people chosen ${staleIds.length === 1 ? 'is' : 'are'} no longer an active user and ${staleIds.length === 1 ? 'is' : 'are'} ignored. Save to drop them from the setting.`}
         </p>
       )}
       <form className="flex flex-wrap items-start gap-3" onSubmit={(e) => { e.preventDefault(); submit(updateSettingAction, e.currentTarget) }}>
@@ -69,12 +75,16 @@ export function SettingsForm({
         ) : def.kind === 'list' ? (
           <textarea name="value" rows={8} defaultValue={text} disabled={pending} className={`${field} w-full max-w-md py-2 font-mono`} />
         ) : (
-          <select name="value" defaultValue={text} disabled={pending} className={`${field} h-10 w-full max-w-md`}>
-            <option value="">NOBODY — no approval step</option>
+          <fieldset disabled={pending} className="w-full max-w-md space-y-1 rounded-lg border border-hairline bg-white px-3 py-2">
+            <legend className="sr-only">{def.label}</legend>
             {(users ?? []).map((u) => (
-              <option key={u.id} value={u.id}>{u.name} · {u.email}</option>
+              <label key={u.id} className="flex items-center gap-2 py-1 text-sm text-slate-900">
+                <input type="checkbox" name="approver" value={u.id} defaultChecked={chosen.includes(u.id)} className="h-4 w-4 accent-navy" />
+                <span>{u.name} <span className="text-slate-500">· {u.email}</span></span>
+              </label>
             ))}
-          </select>
+            <p className="pt-1 text-xs text-slate-500">Tick nobody for no approval step.</p>
+          </fieldset>
         )}
         <button type="submit" disabled={pending} className="h-10 rounded-lg bg-navy px-4 text-sm font-medium tracking-wide text-white hover:bg-navy/90 disabled:opacity-50">
           {pending ? 'SAVING…' : 'SAVE'}

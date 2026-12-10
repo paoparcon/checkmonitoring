@@ -42,7 +42,7 @@ export type IntKey =
   | 'caps.bulkSelection' | 'caps.exportRows' | 'caps.voucherScreenRows'
   | 'login.windowMinutes' | 'login.emailFreeFailures' | 'login.ipFreeFailures'
   | 'signup.ipPerHour'
-/** A setting whose value is a user id — the empty string means nobody. */
+/** A setting whose value is user ids, comma-separated — the empty string means nobody. */
 export type UserKey = 'approval.availabilityApprover'
 export type SettingKey = IntKey | 'categories' | UserKey
 
@@ -55,7 +55,7 @@ export type ListSettingDef = {
 }
 export type UserSettingDef = {
   kind: 'user'; key: UserKey; group: 'APPROVAL'; label: string; help: string
-  /** Always '' — nobody. The registry is pure and cannot know a user id; an admin picks one on the screen. */
+  /** Always '' — nobody. The registry is pure and cannot know a user id; an admin ticks people on the screen. */
   default: ''
 }
 export type SettingDef = IntSettingDef | ListSettingDef | UserSettingDef
@@ -95,12 +95,13 @@ export const SETTINGS: readonly SettingDef[] = [
   { kind: 'list', key: 'categories', group: 'CATEGORIES', label: 'CATEGORIES',
     help: 'What a check or a planned outflow may be filed under. One per line. Anything else is refused on the form.',
     default: DEFAULT_CATEGORIES },
-  // Spec 2026-11-05-availability-approval-design §3. Nobody by default, which
+  // Spec 2026-11-05-availability-approval-design §3; several people since
+  // 2026-12-10 ("Both of us approve"). Nobody by default, which
   // means no approval step — every MARK READY FOR RELEASE and REVERT TO SIGNED
   // applies at once, as before the spec. The approver's own actions apply at
   // once too; everyone else's wait on /approvals.
   { kind: 'user', key: 'approval.availabilityApprover', group: 'APPROVAL', label: 'AVAILABILITY CHANGES ARE APPROVED BY',
-    help: 'When a person is chosen, another user\'s MARK READY FOR RELEASE or REVERT TO SIGNED becomes a request that this person approves or rejects on APPROVALS, and the supplier portal is told only on approval. This person\'s own actions apply at once. NOBODY means no approval step.',
+    help: 'When people are ticked, anyone else\'s MARK READY FOR RELEASE or REVERT TO SIGNED becomes a request that ANY ONE of them approves or rejects on APPROVALS, and the supplier portal is told only on approval. Their own actions apply at once. Nobody ticked means no approval step.',
     default: '' },
 ]
 
@@ -130,11 +131,13 @@ export function parseSettingText(
   def: SettingDef, text: string,
 ): { ok: true; value: SettingValue } | { ok: false; message: string } {
   if (def.kind === 'user') {
-    // '' is NOBODY, a legitimate value. Whether a non-empty id names an ACTIVE
-    // user is checked by `updateSetting`, which has the database; this is pure.
-    const s = text.trim()
-    if (s !== '' && !USER_ID.test(s)) return { ok: false, message: `${def.label} must name a user.` }
-    return { ok: true, value: s }
+    // '' is NOBODY, a legitimate value. Since 2026-12-10 the value is one or
+    // more user ids, comma-separated (a single id, the old shape, is a list of
+    // one). Whether each names an ACTIVE user is checked by `updateSetting`,
+    // which has the database; this is pure.
+    const ids = [...new Set(text.split(',').map((x) => x.trim()).filter((x) => x !== ''))]
+    if (ids.some((id) => !USER_ID.test(id))) return { ok: false, message: `${def.label} must name users.` }
+    return { ok: true, value: ids.join(',') }
   }
   if (def.kind === 'int') {
     const s = text.trim()

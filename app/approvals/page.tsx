@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { Panel } from '@/components/Panel'
 import { ApprovalsTable, KIND_LABEL } from '@/components/ApprovalsTable'
 import { listPendingRequests, listDecidedRequests } from '@/lib/approvals/queries'
-import { loadApprover, canDecide } from '@/lib/approvals/approver'
+import { loadApprover, canDecide, approverNames } from '@/lib/approvals/approver'
 import { loadSettings } from '@/lib/settings/read'
 import { formatManila } from '@/lib/manila-format'
 import { formatMoney } from '@/lib/money'
@@ -28,16 +28,16 @@ export default async function ApprovalsPage() {
   const [inForce, pending, decided] = await Promise.all([
     loadApprover(prisma, settings), listPendingRequests(prisma), listDecidedRequests(prisma, 50),
   ])
-  const decides = canDecide(user, inForce.approver)
+  const decides = canDecide(user, inForce.approvers)
 
   return (
     <main className="space-y-4 px-4 py-5">
       <AppHeader user={user} title="APPROVALS" back={{ href: '/', label: '← DASHBOARD' }} />
 
       <p className="rounded-lg bg-navy-bg px-4 py-2 text-sm text-navy">
-        {inForce.approver
-          ? <>Availability changes — MARK READY FOR RELEASE and REVERT TO SIGNED — are approved by <strong>{inForce.approver.name}</strong>{decides ? ' (you)' : ''}. The Supplier Portal is told only on approval.</>
-          : <>No approver is set{inForce.invalid ? ' (the person chosen is no longer active)' : ''}: every availability change applies at once.{user.role === 'FINANCE_ADMIN' ? ' Choose one under Administration → Settings.' : ''}{pending.length > 0 && decides ? ' You may decide the requests left waiting.' : ''}</>}
+        {inForce.approvers.length > 0
+          ? <>Availability changes — MARK READY FOR RELEASE and REVERT TO SIGNED — are approved by <strong>{approverNames(inForce.approvers)}</strong>{decides ? (inForce.approvers.length > 1 ? ' (you are one of them)' : ' (you)') : ''}{inForce.approvers.length > 1 ? ' — any one of them decides' : ''}. The Supplier Portal is told only on approval.</>
+          : <>No approver is set{inForce.invalid ? ' (the people chosen are no longer active)' : ''}: every availability change applies at once.{user.role === 'FINANCE_ADMIN' ? ' Choose one under Administration → Settings.' : ''}{pending.length > 0 && decides ? ' You may decide the requests left waiting.' : ''}</>}
       </p>
 
       <Panel title="WAITING FOR APPROVAL" aside={<span className="text-sm text-slate-500">{pending.length}</span>} bodyClassName="p-0">

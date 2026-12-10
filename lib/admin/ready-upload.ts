@@ -542,8 +542,8 @@ export async function applyReadyUpload(
   plan: ReadyUploadPlan,
   args: {
     userId: string; pickupDate: Date; now: Date; deadline?: Date
-    /** The approver in force (`loadApprover`); omitted or null means every row is readied at once. */
-    approver?: Approver | null
+    /** The approvers in force (`loadApprover`); omitted or empty means every row is readied at once. */
+    approvers?: readonly Approver[]
     /**
      * REPLACE: the off-list cheques the admin chose REVERT TO SIGNED for, and the
      * reason. Every off-list cheque must be decided — `keep` holds the rest — and
@@ -578,7 +578,7 @@ export async function applyReadyUpload(
         // while nobody is set, otherwise a request for the approver.
         if (signFirst) await markSigned(tx, { checkId: check.id, userId: args.userId, now: args.now, source })
         const outcome = await applyOrRequest(tx, {
-          kind: 'MAKE_AVAILABLE', checkId: check.id, actor: { id: args.userId }, approver: args.approver ?? null,
+          kind: 'MAKE_AVAILABLE', checkId: check.id, actor: { id: args.userId }, approvers: args.approvers ?? [],
           availablePickupDate: args.pickupDate, now: args.now, source,
         })
         if (outcome.applied) summary.readied++
@@ -611,7 +611,7 @@ export async function applyReadyUpload(
             throw new DomainError('MOVED_SINCE_PREVIEW', `was ${check.status} at the preview and is now ${live.status}; not reverted — preview the list again`)
           }
           const outcome = await applyOrRequest(tx, {
-            kind: 'WITHDRAW', checkId: id, actor: { id: args.userId }, approver: args.approver ?? null,
+            kind: 'WITHDRAW', checkId: id, actor: { id: args.userId }, approvers: args.approvers ?? [],
             reason: args.replace!.reason, now: args.now, source,
           })
           if (outcome.applied) summary.reverted++

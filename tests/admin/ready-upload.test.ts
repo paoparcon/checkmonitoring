@@ -221,7 +221,7 @@ describe('planReadyUpload and applyReadyUpload', () => {
     })
     const now = new Date('2026-11-05T02:00:00.000Z')
     const summary = await applyReadyUpload(testDb, plan, {
-      userId: admin.id, pickupDate: PICKUP, now, approver: { id: paolo.id, name: paolo.name, email: paolo.email },
+      userId: admin.id, pickupDate: PICKUP, now, approvers: [{ id: paolo.id, name: paolo.name, email: paolo.email }],
     })
     expect(summary).toEqual({ readied: 0, requested: 2, signed: 1, failed: [], notReached: 0, reverted: 0, revertRequested: 0, kept: 0 })
     // The signature is immediate; the availability waits.
@@ -237,7 +237,7 @@ describe('planReadyUpload and applyReadyUpload', () => {
     // The approver's own upload applies at once.
     const own = await applyReadyUpload(testDb, await planReadyUpload(testDb, {
       file: 'ready.xlsx', pickupDate: PICKUP, list: list([['6000400001', 'AP-ST000001']]),
-    }), { userId: paolo.id, pickupDate: PICKUP, now, approver: { id: paolo.id, name: paolo.name, email: paolo.email } })
+    }), { userId: paolo.id, pickupDate: PICKUP, now, approvers: [{ id: paolo.id, name: paolo.name, email: paolo.email }] })
     // Refused: a request is already pending on that check — the summary names it.
     expect(own.readied).toBe(0)
     expect(own.failed).toEqual([{ checkNumber: '6000400001', message: expect.stringContaining('waiting for approval') }])
@@ -408,7 +408,7 @@ describe('REPLACE: checks ready now and not on the list', () => {
       file: 'list.xlsx', pickupDate: PICKUP, list: billList(['AP-ST000001', 'AP-ST000007'], ['6000500002']), mode: 'REPLACE',
     })
     const summary = await applyReadyUpload(testDb, plan, {
-      userId: admin.id, pickupDate: PICKUP, now: new Date(), approver: { id: paolo.id, name: paolo.name, email: paolo.email },
+      userId: admin.id, pickupDate: PICKUP, now: new Date(), approvers: [{ id: paolo.id, name: paolo.name, email: paolo.email }],
       replace: { revert: [off.id, offScheduled.id], keep: [], reason: 'Not on the list' },
     })
     expect(summary).toMatchObject({ reverted: 0, revertRequested: 2, failed: [] })

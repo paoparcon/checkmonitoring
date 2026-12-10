@@ -34,7 +34,7 @@ import { SyncStatusLine } from '@/components/SyncStatusLine'
 import { DashboardSyncControls } from '@/components/DashboardSyncControls'
 import { loadSettings } from '@/lib/settings/read'
 import { formatMoney } from '@/lib/money'
-import { loadApprover } from '@/lib/approvals/approver'
+import { loadApprover, isApprover, approverNames } from '@/lib/approvals/approver'
 import { countPendingRequests } from '@/lib/approvals/queries'
 
 // The list's bulk actions run in this page's function. With no selection cap
@@ -109,7 +109,7 @@ export default async function DashboardPage({
   // The approval gate (spec 2026-11-05): the name the list's buttons carry when
   // this user's availability changes become requests, and how many are waiting.
   const [inForce, pendingApprovals] = await Promise.all([loadApprover(prisma, settings), countPendingRequests(prisma)])
-  const approvalBy = inForce.approver && inForce.approver.id !== user.id ? inForce.approver.name : null
+  const approvalBy = inForce.approvers.length > 0 && !isApprover(user.id, inForce.approvers) ? approverNames(inForce.approvers) : null
 
   /**
    * Every URL parameter is validated, the view is resolved and the filters are
@@ -217,7 +217,7 @@ export default async function DashboardPage({
         {pendingApprovals > 0 && (
           <p className="rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-900">
             {pendingApprovals.toLocaleString('en-PH')} AVAILABILITY CHANGE{pendingApprovals === 1 ? '' : 'S'} WAITING FOR APPROVAL
-            {inForce.approver ? ` BY ${inForce.approver.name.toUpperCase()}` : ''}.{' '}
+            {inForce.approvers.length > 0 ? ` BY ${approverNames(inForce.approvers).toUpperCase()}` : ''}.{' '}
             <Link href="/approvals" className="underline underline-offset-2">Open</Link>
           </p>
         )}

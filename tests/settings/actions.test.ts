@@ -60,10 +60,16 @@ describe('updateSetting', () => {
     expect(await testDb.setting.count()).toBe(0)
     await updateSetting(testDb, { key: 'approval.availabilityApprover', text: paolo.id, actorRole: 'FINANCE_ADMIN', userId: admin.id })
     expect((await loadSettings(testDb)).values['approval.availabilityApprover']).toBe(paolo.id)
+    // Several people: every one must be active, or nothing is written.
+    await expect(updateSetting(testDb, { key: 'approval.availabilityApprover', text: `${paolo.id},${gone.id}`, actorRole: 'FINANCE_ADMIN', userId: admin.id }))
+      .rejects.toMatchObject({ code: 'UNKNOWN_USER' })
+    expect((await loadSettings(testDb)).values['approval.availabilityApprover']).toBe(paolo.id)
+    await updateSetting(testDb, { key: 'approval.availabilityApprover', text: `${paolo.id},${admin.id}`, actorRole: 'FINANCE_ADMIN', userId: admin.id })
+    expect((await loadSettings(testDb)).values['approval.availabilityApprover']).toBe(`${paolo.id},${admin.id}`)
     await updateSetting(testDb, { key: 'approval.availabilityApprover', text: '', actorRole: 'FINANCE_ADMIN', userId: admin.id })
     expect((await testDb.setting.findUniqueOrThrow({ where: { key: 'approval.availabilityApprover' } })).value).toBe('')
     expect((await loadSettings(testDb)).values['approval.availabilityApprover']).toBe('')
-    expect(await audit('setting_changed')).toHaveLength(2)
+    expect(await audit('setting_changed')).toHaveLength(3)
   })
 
   it('stores the category list as JSON', async () => {

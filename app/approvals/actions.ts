@@ -8,7 +8,7 @@ import { isNextControlFlowError } from '@/lib/next-errors'
 import { afterResponse, kickPortalDelivery } from '@/lib/sync/portal-kick'
 import { BULK_TIME_BUDGET_MS } from '@/lib/bulk-run'
 import { approveAvailabilityRequest, rejectAvailabilityRequest } from '@/lib/domain/availability-approval'
-import { loadApprover, canDecide } from '@/lib/approvals/approver'
+import { loadApprover, canDecide, approverNames } from '@/lib/approvals/approver'
 import { loadSettings } from '@/lib/settings/read'
 import { notifyReady } from '@/lib/notifications/ready'
 import { notifyApprovalDecided } from '@/lib/notifications/approvals'
@@ -31,9 +31,9 @@ const ids = (f: FormData) => f.getAll('requestId').map((v) => String(v)).filter(
 
 async function decide(formData: FormData, decision: 'APPROVED' | 'REJECTED'): Promise<DecisionResult> {
   const user = await requireUser()
-  const { approver } = await loadApprover(prisma, await loadSettings(prisma))
-  if (!canDecide(user, approver)) {
-    return { ok: false, message: approver ? `Only ${approver.name} can approve or reject availability changes.` : 'Only a Finance Admin can decide requests while no approver is set.' }
+  const { approvers } = await loadApprover(prisma, await loadSettings(prisma))
+  if (!canDecide(user, approvers)) {
+    return { ok: false, message: approvers.length > 0 ? `Only ${approverNames(approvers)} can approve or reject availability changes.` : 'Only a Finance Admin can decide requests while no approver is set.' }
   }
   const requestIds = ids(formData)
   if (requestIds.length === 0) return { ok: false, message: 'Nothing is selected.' }

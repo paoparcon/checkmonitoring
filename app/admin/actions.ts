@@ -355,26 +355,26 @@ export async function uploadReadyListAction(formData: FormData): Promise<ReadyUp
     }
 
     const now = new Date()
-    const { approver } = await loadApprover(prisma, await loadSettings(prisma))
+    const { approvers } = await loadApprover(prisma, await loadSettings(prisma))
     const summary = await applyReadyUpload(prisma, plan, {
-      userId: user.id, pickupDate, now, deadline: new Date(now.getTime() + READY_UPLOAD_BUDGET_MS), approver, replace,
+      userId: user.id, pickupDate, now, deadline: new Date(now.getTime() + READY_UPLOAD_BUDGET_MS), approvers, replace,
     })
-    if (summary.requested > 0 && approver) {
+    if (summary.requested > 0 && approvers.length > 0) {
       // The rows that became requests: every planned check that was not
       // readied and did not fail, in plan order — the apply loop is sequential.
       const requestedIds = (await prisma.availabilityRequest.findMany({
         where: { status: 'PENDING', requestedById: user.id, requestedAt: now, kind: 'MAKE_AVAILABLE' }, select: { checkId: true },
       })).map((r) => r.checkId)
       await notifyApprovalRequested(prisma, {
-        approverId: approver.id, requester: user, kind: 'MAKE_AVAILABLE', checkIds: requestedIds, pickupDay,
+        approverIds: approvers.map((a) => a.id), requester: user, kind: 'MAKE_AVAILABLE', checkIds: requestedIds, pickupDay,
       })
     }
-    if (summary.revertRequested > 0 && approver && replace) {
+    if (summary.revertRequested > 0 && approvers.length > 0 && replace) {
       const withdrawIds = (await prisma.availabilityRequest.findMany({
         where: { status: 'PENDING', requestedById: user.id, requestedAt: now, kind: 'WITHDRAW' }, select: { checkId: true },
       })).map((r) => r.checkId)
       await notifyApprovalRequested(prisma, {
-        approverId: approver.id, requester: user, kind: 'WITHDRAW', checkIds: withdrawIds, reason: replace.reason,
+        approverIds: approvers.map((a) => a.id), requester: user, kind: 'WITHDRAW', checkIds: withdrawIds, reason: replace.reason,
       })
     }
     try {
