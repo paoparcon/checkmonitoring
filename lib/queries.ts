@@ -730,7 +730,7 @@ const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
  * reads them all, which is a narrow select, once per request.
  */
 async function appSortedIds(
-  db: Db, where: Prisma.CheckWhereInput, key: AppSortKey, dir: SortDir, limit: number,
+  db: Db, where: Prisma.CheckWhereInput, key: AppSortKey, dir: SortDir, limit: number, offset = 0,
 ): Promise<string[]> {
   const probes = await db.check.findMany({
     where,
@@ -750,7 +750,7 @@ async function appSortedIds(
     .map((p) => ({ id: p.id, checkNumber: p.checkNumber, value: appSortValue(key, p, acumatica) }))
     .sort((a, b) =>
       compareSortValues(a.value, b.value, dir) || byCodeUnit(a.checkNumber, b.checkNumber) || byCodeUnit(a.id, b.id))
-    .slice(0, limit)
+    .slice(offset, offset + limit)
     .map((p) => p.id)
 }
 
@@ -778,16 +778,21 @@ async function withPoNumbers<R extends PoSource>(db: Db, rows: R[]): Promise<(R 
  * of nothing but em dashes, with the cheques Finance actually has to act on
  * pushed below the fold. Pinned by test in tests/queries.test.ts.
  */
-export async function listChecks(db: Db, filters: CheckFilters, limit = 200, sort: SortSpec = DEFAULT_SORT) {
+export async function listChecks(
+  db: Db, filters: CheckFilters, limit = 200, sort: SortSpec = DEFAULT_SORT, offset = 0,
+) {
   const where = await whereFor(db, filters)
   const { key, dir } = sort
+  // `offset` is the list's page (lib/list-page.ts). Every order ends on a
+  // unique tiebreak (`id`), so page N and page N+1 never share or skip a row.
+  const skip = Math.max(0, Math.floor(offset))
   if (!isAppSorted(key)) {
     return withPoNumbers(
       db,
-      await db.check.findMany({ where, include: CHECK_ROW_INCLUDE, orderBy: dbOrderBy(key, dir), take: limit }),
+      await db.check.findMany({ where, include: CHECK_ROW_INCLUDE, orderBy: dbOrderBy(key, dir), take: limit, skip }),
     )
   }
-  const ids = await appSortedIds(db, where, key, dir, limit)
+  const ids = await appSortedIds(db, where, key, dir, limit, skip)
   const rows = await db.check.findMany({ where: { id: { in: ids } }, include: CHECK_ROW_INCLUDE })
   const position = new Map(ids.map((id, i) => [id, i]))
   return withPoNumbers(db, rows.sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0)))

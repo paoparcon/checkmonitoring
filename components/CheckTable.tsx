@@ -21,6 +21,7 @@ import { StatusPill } from './StatusPill'
 import { BulkActionBar } from './BulkActionBar'
 import { useTableLayout } from './table-kit/useTableLayout'
 import { useUrlUpdate } from './table-kit/useUrlUpdate'
+import { PAGE_PARAM } from '@/lib/list-page'
 import { KitHeaderRow } from './table-kit/KitHeaderRow'
 import { FilterChips } from './table-kit/FilterChips'
 import { ColumnConfigButton } from './table-kit/ColumnConfigDialog'
@@ -154,7 +155,8 @@ export function CheckTable({
   const { layout, preview, save, reset } = useTableLayout(MAIN_LIST_TABLE_ID, columns, legacyMainList)
   // The menu changes only parameters nothing else on the page draws uncontrolled
   // (the hidden inputs below are controlled), so the filter bar is not remounted.
-  const navigate = useUrlUpdate({ markOwn: true })
+  // A sort or filter change opens on page 1 (lib/list-page.ts).
+  const navigate = useUrlUpdate({ markOwn: true, drop: [PAGE_PARAM] })
   // On NEEDS ACTION (no `status`, no `scope`) every change also writes
   // `scope=live`, as the filter bar's hidden field do: clearing
   // the last filter or sort must not land on `/` or `/?company=…`, which are

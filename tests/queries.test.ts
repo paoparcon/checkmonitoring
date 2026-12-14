@@ -265,6 +265,23 @@ describe('listChecks', () => {
   it('returns an empty list rather than throwing when nothing matches', async () => {
     expect(await listChecks(testDb, { q: 'no-such-check' })).toEqual([])
   })
+
+  // Pages (2026-12-14): page N+1 starts where page N stopped, with no row
+  // shared or skipped, in both a database order and an in-app one.
+  it.each([
+    ['checkNumber', 'database order'],
+    ['bank', 'in-app order'],
+  ] as const)('pages by offset without gaps or overlap (%s, %s)', async (key, _kind) => {
+    for (let i = 0; i < 5; i++) await makeCheck({ checkNumber: `600000000${i}` })
+    const sort = { key, dir: 'asc' } as const
+    const all = (await listChecks(testDb, {}, 10, sort)).map((c) => c.id)
+    const p1 = (await listChecks(testDb, {}, 2, sort, 0)).map((c) => c.id)
+    const p2 = (await listChecks(testDb, {}, 2, sort, 2)).map((c) => c.id)
+    const p3 = (await listChecks(testDb, {}, 2, sort, 4)).map((c) => c.id)
+    expect(all).toHaveLength(5)
+    expect([...p1, ...p2, ...p3]).toEqual(all)
+    expect(await listChecks(testDb, {}, 2, sort, 6)).toEqual([])
+  })
 })
 
 // 129 of production's 9,247 cheques carry no amount, and until now nothing on

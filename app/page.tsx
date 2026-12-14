@@ -28,6 +28,8 @@ import { signAllPendingAction } from '@/app/checks/bulk-actions'
 import { QuickActions } from '@/components/QuickActions'
 import { FilterBar } from '@/components/FilterBar'
 import { CheckTable } from '@/components/CheckTable'
+import { ListPager } from '@/components/ListPager'
+import { LIST_PAGE_SIZE, PAGE_PARAM, pageHref, pageWindow, parsePage } from '@/lib/list-page'
 import { getSyncOverview } from '@/lib/admin/sync-overview'
 import { describeStaleness } from '@/lib/sync/staleness'
 import { SyncStatusLine } from '@/components/SyncStatusLine'
@@ -283,9 +285,11 @@ export default async function DashboardPage({
   const signColumns: ColumnFilters & { refused?: true } = {
     ...columnFilterFields(filters), ...(filters.refused ? { refused: true as const } : {}),
   }
-  const [excludedIncomplete, rows, matching, undatedReleases, pendingSign] = await Promise.all([
+  // The page (lib/list-page.ts). Read here only: export and print ignore it.
+  const requestedPage = parsePage(params[PAGE_PARAM])
+  const [excludedIncomplete, firstRows, matching, undatedReleases, pendingSign] = await Promise.all([
     countChecks(prisma, { ...filters, incomplete: true }),
-    listChecks(prisma, filters, 200, sort),
+    listChecks(prisma, filters, LIST_PAGE_SIZE, sort, (requestedPage - 1) * LIST_PAGE_SIZE),
     countChecks(prisma, filters),
     releasedRange
       ? countChecks(prisma, {
@@ -299,6 +303,13 @@ export default async function DashboardPage({
       : Promise.resolve(0),
     signAllOffered ? getPendingSignature(prisma, narrow, signColumns) : Promise.resolve(null),
   ])
+  // A page past the end (an old link, or rows that left the view) shows the
+  // last page rather than an empty table.
+  const win = pageWindow(requestedPage, matching)
+  const rows = win.page === requestedPage
+    ? firstRows
+    : await listChecks(prisma, filters, LIST_PAGE_SIZE, sort, win.offset)
+  const hrefForPage = (n: number) => pageHref(params, n)
 
   return (
     <main className="space-y-4 px-4 py-5">
@@ -437,12 +448,7 @@ export default async function DashboardPage({
         </p>
       )}
 
-      {matching > rows.length && (
-        <p className="rounded-lg bg-warning-bg px-4 py-2 text-sm text-warning-ink">
-          SHOWING {rows.length.toLocaleString('en-PH')} OF {matching.toLocaleString('en-PH')} MATCHING CHECKS.
-          Narrow the search or filters to see the rest.
-        </p>
-      )}
+      <ListPager win={win} hrefFor={hrefForPage} />
 
       {/* Mapped, not passed straight through: the table is a client component
           and a Prisma Decimal cannot be serialised across that boundary. See
@@ -461,6 +467,8 @@ export default async function DashboardPage({
           showReleasedRange: status === 'RELEASED' || showAll,
         }}
       />
+
+      {win.lastPage > 1 && <ListPager win={win} hrefFor={hrefForPage} scroll />}
     </main>
   )
 }

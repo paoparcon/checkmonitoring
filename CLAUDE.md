@@ -346,6 +346,14 @@ EXPORT EXCEL reorders the file's columns and never drops one. The preference is 
 `check-monitoring.columns.v3` (it was `check-monitoring.columns.v2` before the kit); a column forced visible because a filter is set on it is shown but never
 persisted. Print keeps its fixed columns.
 
+**The LIST screen pages, 200 a page, with no cap on the total (2026-12-14, user: "no cap, but per
+pages").** It used to draw the first 200 and say "narrow the filters". `page=N` (`lib/list-page.ts`,
+`components/ListPager.tsx`) is read by `app/page.tsx` only — not by `resolveDashboardQuery`, so export
+and print are unchanged — and `listChecks` takes an `offset` (Prisma `skip`, or a slice of the in-app
+order; every order ends on `id`, so pages neither overlap nor skip). A page past the end shows the last.
+The filter bar's GET form never carries `page`, and the table's header menu drops it, so any filter,
+search or sort change opens on page 1. Ticks stay per page: only rows on screen count.
+
 **Every table is on the table kit** (2026-10-13, spec `2026-10-13-table-kit-design.md`, the Supplier
 Portal's header menu). Click a header: Sort Ascending / Descending, Clear Filter, the filter (date
 and amount: Equals … Is Between, Today, This Month; enum: a dropdown, or ticked boxes for a `multi` column — the main list's STATUS since 2026-10-15,
