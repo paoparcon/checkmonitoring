@@ -136,6 +136,8 @@ describe('approveAvailabilityRequest', () => {
 
     const out = await approveAvailabilityRequest(testDb, { requestId: request.id, actor: decider(approver), now: LATER, note: 'ok' })
     expect(out.check).toMatchObject({ status: 'READY_FOR_RELEASE', readyById: approver.id, readyAt: LATER, availablePickupDate: PICKUP })
+    // UPLOADED ON is when it was submitted; READY ON when the approver applied it.
+    expect(out.check.readyRequestedAt).toEqual(NOW)
     expect(out.request).toMatchObject({ status: 'APPROVED', pendingKey: null, decidedById: approver.id, decidedAt: LATER, decisionNote: 'ok' })
 
     const events = await testDb.portalEvent.findMany({ where: { checkId: check.id } })

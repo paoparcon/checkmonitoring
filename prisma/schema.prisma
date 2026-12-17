@@ -296,6 +296,8 @@ model Check {
   signedAt              DateTime?
   readyById             String?
   readyAt               DateTime?
+  /// When it was uploaded or submitted as READY FOR RELEASE: the request time when an approver applied it, else `readyAt` (2026-12-17).
+  readyRequestedAt      DateTime?
   availablePickupDate   DateTime?
 
   scheduledPickupDate   DateTime?

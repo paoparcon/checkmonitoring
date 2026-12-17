@@ -51,7 +51,7 @@ async function inTx<T>(db: Db, fn: (tx: Prisma.TransactionClient) => Promise<T>)
  * classifying it fails a test outright.
  */
 export const IMMUTABLE_ON_UPDATE = [
-  'status', 'signedById', 'signedAt', 'readyById', 'readyAt',
+  'status', 'signedById', 'signedAt', 'readyById', 'readyAt', 'readyRequestedAt',
   'availablePickupDate', 'scheduledPickupDate', 'scheduledPickupTime', 'pickupRep',
   'portalConfirmedAt', 'releasedById', 'releasedAt',
   // The supplier's receipt, all three together.

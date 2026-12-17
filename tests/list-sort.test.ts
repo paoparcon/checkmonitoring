@@ -107,5 +107,6 @@ describe('dbOrderBy', () => {
 describe('READY ON (2026-12-17)', () => {
   it('orders by readyAt, nulls last', () => {
     expect(dbOrderBy('readyAt', 'asc')[0]).toEqual({ readyAt: { sort: 'asc', nulls: 'last' } })
+    expect(dbOrderBy('readyRequestedAt', 'desc')[0]).toEqual({ readyRequestedAt: { sort: 'desc', nulls: 'last' } })
   })
 })

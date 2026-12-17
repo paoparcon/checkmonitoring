@@ -29,7 +29,7 @@ export const LIST_FILTER_FORM = 'list-filters'
  */
 export const LIST_KEYS = [
   'checkNumber', 'apvNumbers', 'poNumbers', 'payeeName', 'companyCode', 'bank',
-  'checkDate', 'amount', 'readyAt', 'availablePickupDate', 'releasedAt',
+  'checkDate', 'amount', 'readyRequestedAt', 'readyAt', 'availablePickupDate', 'releasedAt',
 ] as const satisfies readonly Exclude<SortKey, 'status'>[]
 export type ListKey = (typeof LIST_KEYS)[number]
 
@@ -42,6 +42,7 @@ export const F_PARAMS = [
   'f.checkDateFrom', 'f.checkDateTo',
   'f.availablePickupDateFrom', 'f.availablePickupDateTo',
   'f.readyAtFrom', 'f.readyAtTo',
+  'f.readyRequestedAtFrom', 'f.readyRequestedAtTo',
   'f.amountMin', 'f.amountMax',
   ...LIST_PARAMS,
 ] as const
@@ -62,6 +63,7 @@ export const COLUMN_FILTER_PARAMS = {
   checkDate: ['f.checkDateFrom', 'f.checkDateTo', 'f.list.checkDate'],
   amount: ['f.amountMin', 'f.amountMax', 'f.list.amount'],
   status: ['f.status'],
+  readyRequestedAt: ['f.readyRequestedAtFrom', 'f.readyRequestedAtTo', 'f.list.readyRequestedAt'],
   readyAt: ['f.readyAtFrom', 'f.readyAtTo', 'f.list.readyAt'],
   availablePickupDate: ['f.availablePickupDateFrom', 'f.availablePickupDateTo', 'f.list.availablePickupDate'],
   releasedAt: ['releasedFrom', 'releasedTo', 'f.list.releasedAt'],
@@ -79,6 +81,7 @@ const PARAM_LABELS: Record<string, string> = {
   'f.checkNumber': 'CHECK NUMBER', 'f.apv': 'APV NUMBER', 'f.po': 'PO NUMBER', 'f.payee': 'SUPPLIER NAME',
   'f.status': 'STATUS', 'f.checkDateFrom': 'CHECK DATE (FROM)', 'f.checkDateTo': 'CHECK DATE (TO)',
   'f.readyAtFrom': 'READY ON (FROM)', 'f.readyAtTo': 'READY ON (TO)', 'f.list.readyAt': 'READY ON (VALUES)',
+  'f.readyRequestedAtFrom': 'UPLOADED ON (FROM)', 'f.readyRequestedAtTo': 'UPLOADED ON (TO)', 'f.list.readyRequestedAt': 'UPLOADED ON (VALUES)',
   'f.availablePickupDateFrom': 'AVAILABLE DATE (FROM)', 'f.availablePickupDateTo': 'AVAILABLE DATE (TO)',
   'f.amountMin': 'AMOUNT (MIN)', 'f.amountMax': 'AMOUNT (MAX)',
   releasedFrom: 'DATE RELEASED (FROM)', releasedTo: 'DATE RELEASED (TO)',
@@ -171,6 +174,8 @@ export function parseColumnFilters(
     availableTo: day('f.availablePickupDateTo', 'end'),
     readyFrom: day('f.readyAtFrom', 'start'),
     readyTo: day('f.readyAtTo', 'end'),
+    readyRequestedFrom: day('f.readyRequestedAtFrom', 'start'),
+    readyRequestedTo: day('f.readyRequestedAtTo', 'end'),
     amountMin: amount('f.amountMin'),
     amountMax: amount('f.amountMax'),
     valueLists: Object.keys(lists).length > 0 ? lists : undefined,
@@ -212,6 +217,7 @@ export function describeColumnFilters(values: Readonly<Record<string, string>>):
   if (values['f.status']) {
     parts.push(`STATUS: ${values['f.status'].split(',').map((s) => s.trim().replace(/_/g, ' ')).filter(Boolean).join(', ')}`)
   }
+  range('f.readyRequestedAtFrom', 'f.readyRequestedAtTo', 'UPLOADED ON')
   range('f.readyAtFrom', 'f.readyAtTo', 'READY ON')
   range('f.availablePickupDateFrom', 'f.availablePickupDateTo', 'AVAILABLE DATE')
   for (const key of LIST_KEYS) {

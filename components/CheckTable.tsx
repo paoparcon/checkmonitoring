@@ -107,6 +107,15 @@ function DataCell({ column, r, width }: { column: DataColumn; r: CheckTableRow; 
           {r.isStale && <span className="ml-1 text-[10px] font-semibold tracking-widest text-amber-700">STALED</span>}
         </td>
       )
+    case 'readyRequestedAt':
+      // Date and time it was uploaded or submitted as READY FOR RELEASE (browser time, Manila).
+      return (
+        <td style={widthStyle(width)} className="px-2 py-2 whitespace-nowrap text-slate-600">
+          {r.readyRequestedAt
+            ? new Date(r.readyRequestedAt).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+            : '—'}
+        </td>
+      )
     case 'readyAt':
       // Date and time: when it went on the release list (browser time, Manila).
       return (

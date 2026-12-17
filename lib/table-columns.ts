@@ -19,6 +19,7 @@ export const COLUMN_KEYS = [
   'checkDate',
   'amount',
   'status',
+  'readyRequestedAt',
   'readyAt',
   'availablePickupDate',
   'releasedAt',
@@ -42,6 +43,10 @@ export const COLUMN_LABELS: Record<ColumnKey, string> = {
   // /admin/import list upload, or on approval (user request 2026-12-17). Blank
   // for a check readied by the one-off catch-up scripts, which wrote no time.
   readyAt: 'READY ON',
+  // When it was uploaded or submitted as READY FOR RELEASE (user request
+  // 2026-12-17): the request's time when an approver applied it later, so it
+  // can be earlier than READY ON. Equal to READY ON when no approval was needed.
+  readyRequestedAt: 'UPLOADED ON',
   availablePickupDate: 'AVAILABLE DATE',
   // When the release was recorded HERE. Blank on every release the register
   // load imported or a catch-up moved — that is the fact, not a gap to fill.

@@ -72,6 +72,8 @@ describe('markReadyForRelease', () => {
     expect(out.status).toBe('READY_FOR_RELEASE')
     expect(out.readyById).toBe(user.id)
     expect(out.readyAt).toEqual(NOW)
+    // No approval: uploaded and ready are the same instant.
+    expect(out.readyRequestedAt).toEqual(NOW)
     expect(out.availablePickupDate).toEqual(PICKUP)
   })
 

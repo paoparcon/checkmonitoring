@@ -235,6 +235,7 @@ export default async function CheckDetailPage({ params }: { params: Promise<{ id
           />
           <Field label="SIGNED DATE/TIME" value={fmtDateTime(check.signedAt)} />
           <Field label="READY BY" value={check.readyBy?.name ?? '—'} />
+          <Field label="UPLOADED DATE/TIME" value={fmtDateTime(check.readyRequestedAt)} />
           <Field label="READY DATE/TIME" value={fmtDateTime(check.readyAt)} />
           {/* The pickup date is Finance's. The portal never books one (user
               ruling 2026-11-28), so the SUPPLIER PICKUP SCHEDULE row that stood

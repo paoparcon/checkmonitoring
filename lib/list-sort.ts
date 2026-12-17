@@ -118,6 +118,7 @@ export function dbOrderBy(key: DbSortKey, dir: SortDir): Prisma.CheckOrderByWith
     case 'status': return [{ status: dir }, ...tie]
     case 'availablePickupDate': return [{ availablePickupDate: last }, ...tie]
     case 'readyAt': return [{ readyAt: last }, ...tie]
+    case 'readyRequestedAt': return [{ readyRequestedAt: last }, ...tie]
     default: {
       const unreachable: never = key
       throw new Error(`No database order for ${String(unreachable)}`)

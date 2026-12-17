@@ -507,6 +507,9 @@ export async function markReadyForRelease(
         status: 'READY_FOR_RELEASE',
         readyById: args.userId,
         readyAt: args.now,
+        // UPLOADED ON: when it was submitted. Through an approval that is the
+        // request's time; `readyAt` stays the time it took effect.
+        readyRequestedAt: args.approval?.requestedAt ?? args.now,
         availablePickupDate: args.availablePickupDate,
         portalSyncStatus: pushes ? 'PENDING' : 'NOT_APPLICABLE',
         portalDomain: route,
@@ -618,6 +621,7 @@ export async function revertAvailability(
         portalConfirmedAt: null,
         readyById: null,
         readyAt: null,
+        readyRequestedAt: null,
         portalSyncStatus: pushes ? 'PENDING' : 'NOT_APPLICABLE',
         portalDomain: route,
       },
@@ -763,9 +767,9 @@ export async function reverseRelease(
         portalSyncStatus: routed && kind !== null ? 'PENDING' : 'NOT_APPLICABLE',
         portalDomain: route,
         ...(newAvailability
-          ? { availablePickupDate: args.availablePickupDate, readyById: args.userId, readyAt: args.now }
+          ? { availablePickupDate: args.availablePickupDate, readyById: args.userId, readyAt: args.now, readyRequestedAt: args.now }
           : {}),
-        ...(!toReady ? { availablePickupDate: null, readyById: null, readyAt: null } : {}),
+        ...(!toReady ? { availablePickupDate: null, readyById: null, readyAt: null, readyRequestedAt: null } : {}),
       },
     })
 

@@ -37,6 +37,9 @@ export type ColumnFilters = {
   /** READY ON: when the check was marked READY FOR RELEASE here (`readyAt`), inclusive instants from Manila days. */
   readyFrom?: Date
   readyTo?: Date
+  /** UPLOADED ON: when it was submitted as READY FOR RELEASE (`readyRequestedAt`), inclusive instants from Manila days. */
+  readyRequestedFrom?: Date
+  readyRequestedTo?: Date
   amountMin?: string
   amountMax?: string
   /** Excel-style value lists, by list column (`lib/column-filters.ts` LIST_KEYS). */
@@ -552,6 +555,9 @@ function buildWhere(filters: CheckFilters, extraSearch: readonly Prisma.CheckWhe
   if (filters.readyFrom || filters.readyTo) {
     where.readyAt = { gte: filters.readyFrom, lte: filters.readyTo }
   }
+  if (filters.readyRequestedFrom || filters.readyRequestedTo) {
+    where.readyRequestedAt = { gte: filters.readyRequestedFrom, lte: filters.readyRequestedTo }
+  }
   // Decimal strings, straight through — Prisma takes a string for a Decimal
   // bound, and a JS number would be rule 8 broken one step from the database.
   // A cheque with no amount satisfies no bound and drops out, which is right:
@@ -707,6 +713,7 @@ const SCALAR_SQL: Partial<Record<ListKey, Prisma.Sql>> = {
   amount: Prisma.sql`COALESCE(c."amount"::text, '')`,
   availablePickupDate: Prisma.sql`COALESCE(${manilaDaySql(Prisma.sql`c."availablePickupDate"`)}, '')`,
   readyAt: Prisma.sql`COALESCE(${manilaDaySql(Prisma.sql`c."readyAt"`)}, '')`,
+  readyRequestedAt: Prisma.sql`COALESCE(${manilaDaySql(Prisma.sql`c."readyRequestedAt"`)}, '')`,
   // DATE RELEASED shows the app's instant, else the register's stated day — never merged, read in that order.
   releasedAt: Prisma.sql`COALESCE(${manilaDaySql(Prisma.sql`c."releasedAt"`)}, ${manilaDaySql(Prisma.sql`c."statedReleaseDate"`)}, '')`,
 }
@@ -761,6 +768,7 @@ function withoutColumn(filters: CheckFilters, key: ListKey | 'status'): CheckFil
     case 'amount': delete f.amountMin; delete f.amountMax; break
     case 'availablePickupDate': delete f.availableFrom; delete f.availableTo; break
     case 'readyAt': delete f.readyFrom; delete f.readyTo; break
+    case 'readyRequestedAt': delete f.readyRequestedFrom; delete f.readyRequestedTo; break
     case 'releasedAt': delete f.releasedFrom; delete f.releasedTo; break
     case 'status': delete f.displayStatusIn; break
   }
@@ -1067,6 +1075,8 @@ export type CheckTableRow = {
   isStale: boolean
   /** When it was marked READY FOR RELEASE here; null when no one recorded it (the catch-up scripts wrote none). */
   readyAt: Date | null
+  /** When it was uploaded or submitted as READY FOR RELEASE (the approval request's time); null when not recorded. */
+  readyRequestedAt: Date | null
   availablePickupDate: Date | null
   /** When the release was recorded here; null for every release that was not. */
   releasedAt: Date | null
@@ -1141,6 +1151,7 @@ export function toTableRow(r: CheckRow): CheckTableRow {
     isCheque: r.isCheque,
     isStale: r.isStale,
     readyAt: r.readyAt,
+    readyRequestedAt: r.readyRequestedAt,
     availablePickupDate: r.availablePickupDate,
     releasedAt: r.releasedAt,
     statedReleaseDate: r.statedReleaseDate,

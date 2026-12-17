@@ -48,7 +48,7 @@ export const SUMMARY_SHEET = 'SUMMARY'
  */
 export const EXPORT_COLUMN_KEYS = [
   'checkNumber', 'apvNumbers', 'poNumbers', 'payeeName', 'companyCode', 'bank',
-  'checkDate', 'amount', 'status', 'releasedAt', 'paymentReference', 'readyAt',
+  'checkDate', 'amount', 'status', 'releasedAt', 'paymentReference', 'readyAt', 'readyRequestedAt',
 ] as const satisfies readonly (ColumnKey | 'paymentReference')[]
 export type ExportColumnKey = (typeof EXPORT_COLUMN_KEYS)[number]
 
@@ -192,6 +192,8 @@ const EXPORT_CELLS: Record<ExportColumnKey, ExportCell> = {
   releasedAt: dateCell((r) => (r.releasedAt ? manilaDayAsDate(r.releasedAt) : r.statedReleaseDate)),
   /** When it was marked READY FOR RELEASE here, as a Manila day; last, so no earlier column moves (2026-12-17). */
   readyAt: dateCell((r) => (r.readyAt ? manilaDayAsDate(r.readyAt) : null)),
+  /** When it was uploaded or submitted as READY FOR RELEASE, as a Manila day; after READY ON so no earlier column moves. */
+  readyRequestedAt: dateCell((r) => (r.readyRequestedAt ? manilaDayAsDate(r.readyRequestedAt) : null)),
   /** Blank when no receipt is recorded; the bare reference when its type was never stated. */
   paymentReference: { kind: 'text', value: (r) => receiptReference(r), sample: (r) => receiptReference(r) ?? '' },
 }

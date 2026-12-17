@@ -171,6 +171,7 @@ describe('reverseRelease — destination SIGNED', () => {
     expect(out.releasedAt).toBeNull()
     expect(out.availablePickupDate).toBeNull()
     expect(out.readyAt).toBeNull()
+    expect(out.readyRequestedAt).toBeNull()
     expect(out.readyById).toBeNull()
     expect(out.scheduledPickupDate).toBeNull()
     expect(out.portalSyncStatus).toBe('PENDING')

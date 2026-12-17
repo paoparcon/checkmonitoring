@@ -29,6 +29,7 @@ export const MAIN_LIST_BINDINGS: Record<SortKey, Binding> = {
   checkDate: { ...day('f.checkDateFrom', 'f.checkDateTo'), list: listParam('checkDate') },
   amount: { kind: 'range', from: 'f.amountMin', to: 'f.amountMax', unit: 'amount', list: listParam('amount') },
   status: { kind: 'enum', param: 'f.status' },
+  readyRequestedAt: { ...day('f.readyRequestedAtFrom', 'f.readyRequestedAtTo'), list: listParam('readyRequestedAt') },
   readyAt: { ...day('f.readyAtFrom', 'f.readyAtTo'), list: listParam('readyAt') },
   availablePickupDate: { ...day('f.availablePickupDateFrom', 'f.availablePickupDateTo'), list: listParam('availablePickupDate') },
   releasedAt: { ...day('releasedFrom', 'releasedTo'), list: listParam('releasedAt') },
@@ -37,7 +38,7 @@ export const MAIN_LIST_BINDINGS: Record<SortKey, Binding> = {
 export const MAIN_LIST_KINDS: Record<SortKey, KitColumn['kind']> = {
   checkNumber: 'text', apvNumbers: 'text', poNumbers: 'text', payeeName: 'text',
   companyCode: 'enum', bank: 'enum', checkDate: 'date', amount: 'amount', status: 'enum',
-  readyAt: 'date', availablePickupDate: 'date', releasedAt: 'date',
+  readyAt: 'date', readyRequestedAt: 'date', availablePickupDate: 'date', releasedAt: 'date',
 }
 
 const STATUSES = DISPLAY_STATUSES
