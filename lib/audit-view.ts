@@ -101,7 +101,7 @@ export function describeAuditFilters(f: AuditFilters, names: { user?: string }):
   // action, 26,432 rows) read as "0 ROWS · ACTION: IMPORTED" with no word
   // that the population was ever narrowed to people in the first place.
   parts.push(f.system ? 'INCLUDING SYSTEM ROWS' : "PEOPLE'S ACTIONS ONLY")
-  if (f.action) parts.push(`ACTION: ${actionWords(f.action)}`)
+  if (f.action) parts.push(`ACTION: ${f.action.split(',').map(actionWords).join(', ')}`)
   if (f.userId) parts.push(`USER: ${names.user ?? f.userId}`)
   if (f.checkNumber) parts.push(`CHECK: ${f.checkNumber}`)
   if (f.from) parts.push(`FROM ${manilaDay(f.from)}`)

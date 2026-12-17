@@ -54,7 +54,7 @@ export async function GET(request: Request): Promise<Response> {
     rows: rows.slice(0, exportRowLimit),
     meta: {
       generatedAt: now, generatedBy: user.name, totalRows: total,
-      filterDescription: describeAuditFilters(filters, { user: users.find((u) => u.id === filters.userId)?.name }),
+      filterDescription: describeAuditFilters(filters, { user: filters.userId?.split(',').map((id) => users.find((u) => u.id === id)?.name ?? id).join(', ') }),
     },
   })
   return new Response(new Uint8Array(workbook), {

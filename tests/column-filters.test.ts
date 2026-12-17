@@ -113,3 +113,12 @@ describe('columnParamsOf and describeRefusal', () => {
       .toBe(`A FILTER COULD NOT BE READ, SO NOTHING WAS LISTED.\nAMOUNT (MIN): ${FILTER_MESSAGES.amount}`)
   })
 })
+
+describe('Excel value lists, f.list.* (2026-12-17)', () => {
+  it('parses a list per column, and refuses one it cannot read', () => {
+    const p = parseColumnFilters((n) => ({ 'f.list.payeeName': '$["ACME"]', 'f.list.amount': '$[oops' } as Record<string, string>)[n], { statusApplies: false })
+    expect(p.filters.valueLists).toEqual({ payeeName: { mode: 'in', values: ['ACME'] } })
+    expect(p.errors['f.list.amount']).toBe(FILTER_MESSAGES.list)
+    expect(p.values['f.list.payeeName']).toBe('$["ACME"]')
+  })
+})

@@ -32,11 +32,18 @@ export type AuditRow = {
  * live. The CHECK filter goes through the join, so a detached row (cheque
  * since deleted) cannot match it — the page says so.
  */
+/** "a" or "a,b": action names and user ids hold no comma. */
+function oneOrMany(v: string): string | { in: string[] } {
+  const parts = [...new Set(v.split(',').map((x) => x.trim()).filter(Boolean))]
+  return parts.length === 1 ? parts[0] : { in: parts }
+}
+
 function whereFor(filters: AuditFilters): Prisma.AuditLogWhereInput {
   const where: Prisma.AuditLogWhereInput = {}
   if (!filters.system) where.actorType = 'USER'
-  if (filters.action) where.action = filters.action
-  if (filters.userId) where.userId = filters.userId
+  // Several ticked in the table's Excel checklist arrive comma-separated (2026-12-17).
+  if (filters.action) where.action = oneOrMany(filters.action)
+  if (filters.userId) where.userId = oneOrMany(filters.userId)
   if (filters.checkNumber) where.check = { checkNumber: filters.checkNumber }
   if (filters.from || filters.to) where.createdAt = { gte: filters.from, lte: filters.to }
   return where

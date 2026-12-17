@@ -23,6 +23,8 @@ import { useTableLayout } from './table-kit/useTableLayout'
 import { useUrlUpdate } from './table-kit/useUrlUpdate'
 import { PAGE_PARAM } from '@/lib/list-page'
 import { KitHeaderRow } from './table-kit/KitHeaderRow'
+import type { ValueSource } from './table-kit/HeaderMenu'
+import type { ValueSet } from '@/lib/table-kit/values'
 import { FilterChips } from './table-kit/FilterChips'
 import { ColumnConfigButton } from './table-kit/ColumnConfigDialog'
 
@@ -105,6 +107,15 @@ function DataCell({ column, r, width }: { column: DataColumn; r: CheckTableRow; 
           {r.isStale && <span className="ml-1 text-[10px] font-semibold tracking-widest text-amber-700">STALED</span>}
         </td>
       )
+    case 'readyAt':
+      // Date and time: when it went on the release list (browser time, Manila).
+      return (
+        <td style={widthStyle(width)} className="px-2 py-2 whitespace-nowrap text-slate-600">
+          {r.readyAt
+            ? new Date(r.readyAt).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+            : '—'}
+        </td>
+      )
     case 'availablePickupDate':
       return <td style={widthStyle(width)} className="px-2 py-2 text-slate-600">{fmtDate(r.availablePickupDate)}</td>
     case 'releasedAt':
@@ -178,6 +189,16 @@ export function CheckTable({
   const visibleKitColumns = visibleColumns(columns, layout, filtered)
   const shown = visibleKitColumns.map((c) => c.key as DataColumn)
 
+  // The Excel checklist's values come from the server, over every check the
+  // other filters match — the page holds only 200 of them (lib/list-page.ts).
+  const columnValues = (key: string): ValueSource => async () => {
+    const params = new URLSearchParams(search.toString())
+    params.delete(PAGE_PARAM)
+    params.set('col', key)
+    const res = await fetch(`/api/checks/column-values?${params.toString()}`, { cache: 'no-store' })
+    if (!res.ok) throw new Error(`column values: ${res.status}`)
+    return (await res.json()) as ValueSet
+  }
   const applyFilter = (key: string, needle: string) => update(needleToParams(MAIN_LIST_BINDINGS[key as SortKey], needle))
   // The menu's Sort Ascending / Descending, or neither (null). The cookie is
   // written before the navigation, as the old header links did, so the server
@@ -267,7 +288,7 @@ export function CheckTable({
             <KitHeaderRow
               columns={visibleKitColumns} widths={layout.widths} sort={sort} filters={needles} errors={errors}
               cellClassName="px-2 py-2"
-              onSort={applySort} onFilter={applyFilter}
+              onSort={applySort} onFilter={applyFilter} values={columnValues}
               onResize={(key, w) => preview(setWidth(layout, key, w))}
               onResizeEnd={(key, w) => save(setWidth(layout, key, w))}
               leading={

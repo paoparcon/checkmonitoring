@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { bindingError, needleToParams, paramsToNeedle, type Binding } from '@/lib/table-kit/url-binding'
+import { bindingError, bindingParams, needleToParams, paramsToNeedle, type Binding } from '@/lib/table-kit/url-binding'
 import { parseColumnFilters } from '@/lib/column-filters'
 
 const text: Binding = { kind: 'text', param: 'f.payee' }
@@ -79,5 +79,28 @@ describe('paramsToNeedle', () => {
   it('names the server refusal of either parameter', () => {
     expect(bindingError(amt, { 'f.amountMax': 'NOT AN AMOUNT' })).toBe('NOT AN AMOUNT')
     expect(bindingError(text, { 'f.amountMax': 'NOT AN AMOUNT' })).toBeUndefined()
+  })
+})
+
+describe('value-list parameters (2026-12-17)', () => {
+  const text: Binding = { kind: 'text', param: 'f.payee', list: 'f.list.payeeName' }
+  const range: Binding = { kind: 'range', from: 'f.amountMin', to: 'f.amountMax', unit: 'amount', list: 'f.list.amount' }
+  const enumB: Binding = { kind: 'enum', param: 'company', list: 'f.list.companyCode' }
+
+  it('writes a list into its own parameter and clears the condition, and back', () => {
+    expect(needleToParams(text, '$["ACME"]')).toEqual({ 'f.payee': '', 'f.list.payeeName': '$["ACME"]' })
+    expect(needleToParams(text, 'acme')).toEqual({ 'f.payee': 'acme', 'f.list.payeeName': '' })
+    expect(needleToParams(range, '!["5.00"]')).toEqual({ 'f.amountMin': '', 'f.amountMax': '', 'f.list.amount': '!["5.00"]' })
+    expect(paramsToNeedle(text, { 'f.list.payeeName': '$["ACME"]', 'f.payee': '' })).toBe('$["ACME"]')
+    expect(bindingParams(range)).toEqual(['f.amountMin', 'f.amountMax', 'f.list.amount'])
+  })
+
+  it('keeps one ticked enum value on its old parameter, several on the list', () => {
+    expect(needleToParams(enumB, '$["c1"]')).toEqual({ company: 'c1', 'f.list.companyCode': '' })
+    expect(needleToParams(enumB, '$["c1","c2"]')).toEqual({ company: '', 'f.list.companyCode': '$["c1","c2"]' })
+  })
+
+  it('hands a list to a binding that cannot read one in its condition parameter, to refuse', () => {
+    expect(needleToParams({ kind: 'text', param: 'check' }, '$["1"]')).toEqual({ check: '$["1"]' })
   })
 })

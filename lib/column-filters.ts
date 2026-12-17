@@ -3,6 +3,7 @@ import type { SortKey } from './list-sort'
 import { isIsoDay } from './domain/details'
 import { manilaDayStart, manilaDayEnd } from './audit-view'
 import { DISPLAY_STATUSES, type DisplayStatus } from './display-status'
+import { LIST_MESSAGE, parseListNeedle, type ValueList } from './table-kit/values'
 
 /**
  * The LIST screen's filter row (spec 2026-10-01, part C2), as URL parameters.
@@ -20,11 +21,29 @@ import { DISPLAY_STATUSES, type DisplayStatus } from './display-status'
 /** The form the bar and the filter row's controls belong to (`form=` attribute). */
 export const LIST_FILTER_FORM = 'list-filters'
 
+/**
+ * The columns an Excel-style value list can filter (user request 2026-12-17):
+ * every list column but STATUS, whose ticked boxes are `f.status`. Each one's
+ * parameter is `f.list.<key>`, holding the needle itself (`$[...]` keep these,
+ * `![...]` all but these — `lib/table-kit/values.ts`).
+ */
+export const LIST_KEYS = [
+  'checkNumber', 'apvNumbers', 'poNumbers', 'payeeName', 'companyCode', 'bank',
+  'checkDate', 'amount', 'readyAt', 'availablePickupDate', 'releasedAt',
+] as const satisfies readonly Exclude<SortKey, 'status'>[]
+export type ListKey = (typeof LIST_KEYS)[number]
+
+export const listParam = <K extends ListKey>(key: K) => `f.list.${key}` as const
+type ListParam = ReturnType<typeof listParam<ListKey>>
+const LIST_PARAMS = LIST_KEYS.map((k) => listParam(k)) as ListParam[]
+
 export const F_PARAMS = [
   'f.checkNumber', 'f.apv', 'f.po', 'f.payee', 'f.status',
   'f.checkDateFrom', 'f.checkDateTo',
   'f.availablePickupDateFrom', 'f.availablePickupDateTo',
+  'f.readyAtFrom', 'f.readyAtTo',
   'f.amountMin', 'f.amountMax',
+  ...LIST_PARAMS,
 ] as const
 export type FParam = (typeof F_PARAMS)[number]
 
@@ -34,32 +53,40 @@ export type FParam = (typeof F_PARAMS)[number]
  * `TOTALS_KEYS`, `totalsHref` and the TOTALS screen's own bar are unaffected.
  */
 export const COLUMN_FILTER_PARAMS = {
-  checkNumber: ['f.checkNumber'],
-  apvNumbers: ['f.apv'],
-  poNumbers: ['f.po'],
-  payeeName: ['f.payee'],
-  companyCode: ['company'],
-  bank: ['cashAccount'],
-  checkDate: ['f.checkDateFrom', 'f.checkDateTo'],
-  amount: ['f.amountMin', 'f.amountMax'],
+  checkNumber: ['f.checkNumber', 'f.list.checkNumber'],
+  apvNumbers: ['f.apv', 'f.list.apvNumbers'],
+  poNumbers: ['f.po', 'f.list.poNumbers'],
+  payeeName: ['f.payee', 'f.list.payeeName'],
+  companyCode: ['company', 'f.list.companyCode'],
+  bank: ['cashAccount', 'f.list.bank'],
+  checkDate: ['f.checkDateFrom', 'f.checkDateTo', 'f.list.checkDate'],
+  amount: ['f.amountMin', 'f.amountMax', 'f.list.amount'],
   status: ['f.status'],
-  availablePickupDate: ['f.availablePickupDateFrom', 'f.availablePickupDateTo'],
-  releasedAt: ['releasedFrom', 'releasedTo'],
+  readyAt: ['f.readyAtFrom', 'f.readyAtTo', 'f.list.readyAt'],
+  availablePickupDate: ['f.availablePickupDateFrom', 'f.availablePickupDateTo', 'f.list.availablePickupDate'],
+  releasedAt: ['releasedFrom', 'releasedTo', 'f.list.releasedAt'],
 } as const satisfies Record<SortKey, readonly string[]>
 
 export const FILTER_MESSAGES = {
   day: 'NOT A DAY — TYPE YYYY-MM-DD',
   amount: 'NOT AN AMOUNT — DIGITS, AT MOST TWO DECIMALS (E.G. 1250.50)',
   status: 'NOT A STATUS',
+  list: LIST_MESSAGE,
 } as const
 
 /** The labels a refusal names its box by. */
 const PARAM_LABELS: Record<string, string> = {
   'f.checkNumber': 'CHECK NUMBER', 'f.apv': 'APV NUMBER', 'f.po': 'PO NUMBER', 'f.payee': 'SUPPLIER NAME',
   'f.status': 'STATUS', 'f.checkDateFrom': 'CHECK DATE (FROM)', 'f.checkDateTo': 'CHECK DATE (TO)',
+  'f.readyAtFrom': 'READY ON (FROM)', 'f.readyAtTo': 'READY ON (TO)', 'f.list.readyAt': 'READY ON (VALUES)',
   'f.availablePickupDateFrom': 'AVAILABLE DATE (FROM)', 'f.availablePickupDateTo': 'AVAILABLE DATE (TO)',
   'f.amountMin': 'AMOUNT (MIN)', 'f.amountMax': 'AMOUNT (MAX)',
   releasedFrom: 'DATE RELEASED (FROM)', releasedTo: 'DATE RELEASED (TO)',
+  'f.list.checkNumber': 'CHECK NUMBER (VALUES)', 'f.list.apvNumbers': 'APV NUMBER (VALUES)',
+  'f.list.poNumbers': 'PO NUMBER (VALUES)', 'f.list.payeeName': 'SUPPLIER NAME (VALUES)',
+  'f.list.companyCode': 'COMPANY (VALUES)', 'f.list.bank': 'BANK (VALUES)', 'f.list.checkDate': 'CHECK DATE (VALUES)',
+  'f.list.amount': 'AMOUNT (VALUES)', 'f.list.availablePickupDate': 'AVAILABLE DATE (VALUES)',
+  'f.list.releasedAt': 'DATE RELEASED (VALUES)',
 }
 
 // CLEARED is pickable here (2026-11-05): a RELEASED cheque the bank has cleared.
@@ -123,6 +150,16 @@ export function parseColumnFilters(
     return parsed ?? undefined
   }
 
+  const lists: Partial<Record<ListKey, ValueList>> = {}
+  for (const key of LIST_KEYS) {
+    const name = listParam(key)
+    const v = take(name)
+    if (!v) continue
+    const list = parseListNeedle(v)
+    if (list) lists[key] = list
+    else errors[name] = FILTER_MESSAGES.list
+  }
+
   const parsed: ColumnFilters = {
     checkNumberContains: text('f.checkNumber'),
     apvContains: text('f.apv'),
@@ -132,8 +169,11 @@ export function parseColumnFilters(
     to: day('f.checkDateTo', 'end'),
     availableFrom: day('f.availablePickupDateFrom', 'start'),
     availableTo: day('f.availablePickupDateTo', 'end'),
+    readyFrom: day('f.readyAtFrom', 'start'),
+    readyTo: day('f.readyAtTo', 'end'),
     amountMin: amount('f.amountMin'),
     amountMax: amount('f.amountMax'),
+    valueLists: Object.keys(lists).length > 0 ? lists : undefined,
   }
   for (const [k, v] of Object.entries(parsed)) {
     if (v !== undefined) (filters as Record<string, unknown>)[k] = v
@@ -172,7 +212,18 @@ export function describeColumnFilters(values: Readonly<Record<string, string>>):
   if (values['f.status']) {
     parts.push(`STATUS: ${values['f.status'].split(',').map((s) => s.trim().replace(/_/g, ' ')).filter(Boolean).join(', ')}`)
   }
+  range('f.readyAtFrom', 'f.readyAtTo', 'READY ON')
   range('f.availablePickupDateFrom', 'f.availablePickupDateTo', 'AVAILABLE DATE')
+  for (const key of LIST_KEYS) {
+    const list = parseListNeedle(values[listParam(key)] ?? '')
+    if (!list) continue
+    // Ids (company, bank) are named by count here: the title block has no option labels.
+    const label = (PARAM_LABELS[listParam(key)] ?? key).replace(' (VALUES)', '')
+    const shown = key === 'companyCode' || key === 'bank'
+      ? `${list.values.length} PICKED`
+      : list.values.slice(0, 5).map((v) => (v === '' ? '(BLANKS)' : v)).join(', ') + (list.values.length > 5 ? ` +${list.values.length - 5} MORE` : '')
+    parts.push(`${label}: ${list.mode === 'out' ? 'ALL EXCEPT ' : ''}${shown}`)
+  }
   return parts
 }
 

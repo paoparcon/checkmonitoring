@@ -19,8 +19,8 @@ export const AUDIT_BINDINGS: Record<string, Binding> = {
 export function auditColumns(opts: { actions: readonly string[]; users: readonly { id: string; name: string }[] }): KitColumn[] {
   return [
     { key: 'when', label: 'WHEN', kind: 'date', noSort: true, ops: SERVER_DAY_OPS, locked: true, className: 'whitespace-nowrap tabular-nums text-slate-600' },
-    { key: 'who', label: 'WHO', kind: 'enum', noSort: true, options: opts.users.map((u) => ({ value: u.id, label: u.name })), className: 'whitespace-nowrap' },
-    { key: 'action', label: 'ACTION', kind: 'enum', noSort: true, options: opts.actions.map((a) => ({ value: a, label: actionWords(a) })), className: 'whitespace-nowrap font-semibold text-navy' },
+    { key: 'who', label: 'WHO', kind: 'enum', multi: true, noSort: true, options: opts.users.map((u) => ({ value: u.id, label: u.name })), className: 'whitespace-nowrap' },
+    { key: 'action', label: 'ACTION', kind: 'enum', multi: true, noSort: true, options: opts.actions.map((a) => ({ value: a, label: actionWords(a) })), className: 'whitespace-nowrap font-semibold text-navy' },
     { key: 'check', label: 'CHECK', kind: 'text', noSort: true, className: 'whitespace-nowrap' },
     { key: 'remarks', label: 'REMARKS', kind: 'text', noSort: true, noFilter: true, className: 'min-w-[16rem] text-slate-700' },
     { key: 'details', label: 'DETAILS', kind: 'text', noSort: true, noFilter: true, className: 'min-w-[14rem]' },

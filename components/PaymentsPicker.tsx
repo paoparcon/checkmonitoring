@@ -8,7 +8,7 @@ import type { PaymentRow } from '@/lib/payments/query'
 import { PAYMENTS_TABLE_ID, markable, markingCards, paymentColumns, paymentValue, type MarkingCard } from '@/lib/payments-view'
 import { formatAmount } from '@/lib/transmittal'
 import type { KitSort } from '@/lib/table-kit/types'
-import { applyKit, needleError } from '@/lib/table-kit/match'
+import { applyKit, distinctValues, needleError } from '@/lib/table-kit/match'
 import { setWidth, visibleColumns, widthStyle } from '@/lib/table-kit/layout'
 import { useTableLayout } from './table-kit/useTableLayout'
 import { KitHeaderRow } from './table-kit/KitHeaderRow'
@@ -181,6 +181,7 @@ export function PaymentsPicker({ rows, today }: { rows: readonly PaymentRow[]; t
           <thead className="sticky top-0 z-10 bg-slate-50 text-left tracking-wide text-slate-500">
             <KitHeaderRow
               columns={visible} widths={layout.widths} sort={sort} filters={filters} errors={errors} cellClassName="px-2 py-2 font-semibold"
+              values={(key) => () => distinctValues(rows, columns, paymentValue, filters, key)}
               onSort={(key, dir) => setSort(dir ? { key, dir } : null)}
               onFilter={(key, n) => setFilters((f) => ({ ...f, [key]: n }))}
               onResize={(key, w) => preview(setWidth(layout, key, w))}

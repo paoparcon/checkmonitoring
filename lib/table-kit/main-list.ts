@@ -3,6 +3,7 @@ import { bankLabel } from '@/lib/export/report'
 import { DISPLAY_STATUSES } from '@/lib/display-status'
 import { COLUMN_LABELS, COLUMN_STORAGE_KEY, type ColumnKey } from '@/lib/table-columns'
 import { SORT_KEYS, type SortKey } from '@/lib/list-sort'
+import { listParam } from '@/lib/column-filters'
 import { fromVisibleList, loadLayout, visibleColumns, type Layout } from './layout'
 import { SERVER_AMOUNT_OPS, SERVER_DAY_OPS, type Binding } from './url-binding'
 import type { KitColumn } from './types'
@@ -17,24 +18,26 @@ export const MAIN_LIST_TABLE_ID = 'checks'
 const day = (from: string, to: string): Binding => ({ kind: 'range', from, to, unit: 'day' })
 
 /** The parameters `lib/column-filters.ts` and `lib/dashboard-params.ts` already parse — nothing new. */
+/** Every column but STATUS also has an Excel value list, `f.list.<key>` (`lib/column-filters.ts`). */
 export const MAIN_LIST_BINDINGS: Record<SortKey, Binding> = {
-  checkNumber: { kind: 'text', param: 'f.checkNumber' },
-  apvNumbers: { kind: 'text', param: 'f.apv' },
-  poNumbers: { kind: 'text', param: 'f.po' },
-  payeeName: { kind: 'text', param: 'f.payee' },
-  companyCode: { kind: 'enum', param: 'company' },
-  bank: { kind: 'enum', param: 'cashAccount' },
-  checkDate: day('f.checkDateFrom', 'f.checkDateTo'),
-  amount: { kind: 'range', from: 'f.amountMin', to: 'f.amountMax', unit: 'amount' },
+  checkNumber: { kind: 'text', param: 'f.checkNumber', list: listParam('checkNumber') },
+  apvNumbers: { kind: 'text', param: 'f.apv', list: listParam('apvNumbers') },
+  poNumbers: { kind: 'text', param: 'f.po', list: listParam('poNumbers') },
+  payeeName: { kind: 'text', param: 'f.payee', list: listParam('payeeName') },
+  companyCode: { kind: 'enum', param: 'company', list: listParam('companyCode') },
+  bank: { kind: 'enum', param: 'cashAccount', list: listParam('bank') },
+  checkDate: { ...day('f.checkDateFrom', 'f.checkDateTo'), list: listParam('checkDate') },
+  amount: { kind: 'range', from: 'f.amountMin', to: 'f.amountMax', unit: 'amount', list: listParam('amount') },
   status: { kind: 'enum', param: 'f.status' },
-  availablePickupDate: day('f.availablePickupDateFrom', 'f.availablePickupDateTo'),
-  releasedAt: day('releasedFrom', 'releasedTo'),
+  readyAt: { ...day('f.readyAtFrom', 'f.readyAtTo'), list: listParam('readyAt') },
+  availablePickupDate: { ...day('f.availablePickupDateFrom', 'f.availablePickupDateTo'), list: listParam('availablePickupDate') },
+  releasedAt: { ...day('releasedFrom', 'releasedTo'), list: listParam('releasedAt') },
 }
 
-const KINDS: Record<SortKey, KitColumn['kind']> = {
+export const MAIN_LIST_KINDS: Record<SortKey, KitColumn['kind']> = {
   checkNumber: 'text', apvNumbers: 'text', poNumbers: 'text', payeeName: 'text',
   companyCode: 'enum', bank: 'enum', checkDate: 'date', amount: 'amount', status: 'enum',
-  availablePickupDate: 'date', releasedAt: 'date',
+  readyAt: 'date', availablePickupDate: 'date', releasedAt: 'date',
 }
 
 const STATUSES = DISPLAY_STATUSES
@@ -47,7 +50,7 @@ export function mainListColumns(opts: {
   showReleasedRange: boolean
 }): KitColumn[] {
   return SORT_KEYS.map((key): KitColumn => {
-    const kind = KINDS[key]
+    const kind = MAIN_LIST_KINDS[key]
     const col: KitColumn = { key, label: COLUMN_LABELS[key], kind }
     if (key === 'checkNumber' || key === 'status') col.locked = true
     if (key === 'availablePickupDate') col.defaultHidden = true

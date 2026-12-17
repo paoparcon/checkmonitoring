@@ -13,6 +13,9 @@ import {
   type SortSpec, type SortDir, type AppSortKey, type SortValue,
 } from './list-sort'
 
+import type { ListKey } from './column-filters'
+import { BLANK, VALUE_LIST_LIMIT, type ValueList, type ValueSet } from './table-kit/values'
+
 type Db = PrismaClient | Prisma.TransactionClient
 
 /**
@@ -31,8 +34,13 @@ export type ColumnFilters = {
   to?: Date
   availableFrom?: Date
   availableTo?: Date
+  /** READY ON: when the check was marked READY FOR RELEASE here (`readyAt`), inclusive instants from Manila days. */
+  readyFrom?: Date
+  readyTo?: Date
   amountMin?: string
   amountMax?: string
+  /** Excel-style value lists, by list column (`lib/column-filters.ts` LIST_KEYS). */
+  valueLists?: Partial<Record<ListKey, ValueList>>
 }
 
 export type CheckFilters = ColumnFilters & {
@@ -541,6 +549,9 @@ function buildWhere(filters: CheckFilters, extraSearch: readonly Prisma.CheckWhe
   if (filters.availableFrom || filters.availableTo) {
     where.availablePickupDate = { gte: filters.availableFrom, lte: filters.availableTo }
   }
+  if (filters.readyFrom || filters.readyTo) {
+    where.readyAt = { gte: filters.readyFrom, lte: filters.readyTo }
+  }
   // Decimal strings, straight through — Prisma takes a string for a Decimal
   // bound, and a JS number would be rule 8 broken one step from the database.
   // A cheque with no amount satisfies no bound and drops out, which is right:
@@ -674,6 +685,125 @@ async function arrayContainsIds(db: Db, f: ColumnFilters): Promise<string[] | nu
   return rows.map((r) => r.id)
 }
 
+/** A stored instant's Manila calendar day, as text; '' when null. Prisma's DateTime is a UTC `timestamp`. */
+const manilaDaySql = (col: Prisma.Sql) =>
+  Prisma.sql`to_char((${col} AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD')`
+
+/**
+ * Each list column's value as the table shows it, for a cheque aliased `c`
+ * (user request 2026-12-17, the Excel-style value list). Never null — a blank
+ * is '' — so `= ANY(…)` and `DISTINCT` treat (Blanks) as a value. Distinct
+ * values and the filter read the same expression, so a ticked value always
+ * matches the rows it was listed for.
+ */
+const SCALAR_SQL: Partial<Record<ListKey, Prisma.Sql>> = {
+  checkNumber: Prisma.sql`btrim(c."checkNumber")`,
+  payeeName: Prisma.sql`COALESCE(btrim(c."payeeName"), '')`,
+  companyCode: Prisma.sql`c."companyId"`,
+  // The account rule (`accountWhere`): the cheque book, else the register label.
+  bank: Prisma.sql`COALESCE(c."checkBookId", c."cashAccountId", '')`,
+  checkDate: Prisma.sql`COALESCE(${manilaDaySql(Prisma.sql`c."checkDate"`)}, '')`,
+  // numeric(18,2) as text: "1234.50" — `canonicalAmount`'s shape.
+  amount: Prisma.sql`COALESCE(c."amount"::text, '')`,
+  availablePickupDate: Prisma.sql`COALESCE(${manilaDaySql(Prisma.sql`c."availablePickupDate"`)}, '')`,
+  readyAt: Prisma.sql`COALESCE(${manilaDaySql(Prisma.sql`c."readyAt"`)}, '')`,
+  // DATE RELEASED shows the app's instant, else the register's stated day — never merged, read in that order.
+  releasedAt: Prisma.sql`COALESCE(${manilaDaySql(Prisma.sql`c."releasedAt"`)}, ${manilaDaySql(Prisma.sql`c."statedReleaseDate"`)}, '')`,
+}
+
+/** The set-valued columns: one row per value the cell shows, blanks dropped. */
+const SET_SQL: Partial<Record<ListKey, Prisma.Sql>> = {
+  // displayApvNumbers: the cheque's own vouchers and its bills'.
+  apvNumbers: Prisma.sql`SELECT btrim(x) AS x FROM unnest(c."apvNumbers" || ARRAY(SELECT b."apvNumber" FROM "CheckBill" b WHERE b."checkId" = c."id")) AS u(x)`,
+  // displayPoNumbers: the bills' PO, and Acumatica's Vendor Ref for every APV the cheque shows.
+  poNumbers: Prisma.sql`SELECT btrim(b."poNumber") AS x FROM "CheckBill" b WHERE b."checkId" = c."id" AND b."poNumber" IS NOT NULL
+    UNION SELECT btrim(ab."vendorRef") FROM unnest(c."apvNumbers" || ARRAY(SELECT b2."apvNumber" FROM "CheckBill" b2 WHERE b2."checkId" = c."id")) AS v(apv)
+      JOIN "AcumaticaBill" ab ON ab."apvNumber" = v.apv WHERE ab."vendorRef" <> ''`,
+}
+
+function valueListCondition(key: ListKey, list: ValueList): Prisma.Sql {
+  const values = list.values
+  const scalar = SCALAR_SQL[key]
+  let hit: Prisma.Sql
+  if (scalar) hit = Prisma.sql`(${scalar} = ANY(${values}::text[]))`
+  else {
+    const set = SET_SQL[key]!
+    hit = Prisma.sql`(EXISTS (SELECT 1 FROM (${set}) s WHERE s.x <> '' AND s.x = ANY(${values}::text[]))
+      OR (${values.includes(BLANK)}::boolean AND NOT EXISTS (SELECT 1 FROM (${set}) s WHERE s.x <> '')))`
+  }
+  return list.mode === 'in' ? hit : Prisma.sql`NOT ${hit}`
+}
+
+/** The ids every value list admits; null when none is set. One query, every list ANDed. */
+async function valueListIds(db: Db, f: ColumnFilters): Promise<string[] | null> {
+  const entries = Object.entries(f.valueLists ?? {}) as [ListKey, ValueList][]
+  if (entries.length === 0) return null
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT c."id" FROM "Check" c WHERE ${Prisma.join(entries.map(([k, l]) => valueListCondition(k, l)), ' AND ')}`
+  return rows.map((r) => r.id)
+}
+
+/** A list column's own filters, removed — Excel lists a column's values under every OTHER column's filter. */
+function withoutColumn(filters: CheckFilters, key: ListKey | 'status'): CheckFilters {
+  const f: CheckFilters = { ...filters }
+  if (f.valueLists && key !== 'status') {
+    const { [key]: _own, ...rest } = f.valueLists
+    f.valueLists = Object.keys(rest).length > 0 ? rest : undefined
+  }
+  switch (key) {
+    case 'checkNumber': delete f.checkNumberContains; break
+    case 'apvNumbers': delete f.apvContains; break
+    case 'poNumbers': delete f.poContains; break
+    case 'payeeName': delete f.payeeContains; break
+    case 'companyCode': delete f.companyId; break
+    case 'bank': delete f.cashAccountId; break
+    case 'checkDate': delete f.from; delete f.to; break
+    case 'amount': delete f.amountMin; delete f.amountMax; break
+    case 'availablePickupDate': delete f.availableFrom; delete f.availableTo; break
+    case 'readyAt': delete f.readyFrom; delete f.readyTo; break
+    case 'releasedAt': delete f.releasedFrom; delete f.releasedTo; break
+    case 'status': delete f.displayStatusIn; break
+  }
+  return f
+}
+
+/**
+ * The values a list column's Excel checklist offers: distinct over every
+ * cheque the OTHER filters match (the view, the search, every other column),
+ * '' for (Blanks), sorted as `sortValues` would, at most VALUE_LIST_LIMIT.
+ * STATUS answers its shown statuses (`displayStatus`). A refused filter
+ * answers nothing, as the list shows nothing.
+ *
+ * When the view is STATUS-filtered by the URL (`f.status`) the base status
+ * scope is rebuilt by the caller — this only drops the column's own filters.
+ */
+export async function distinctColumnValues(db: Db, filters: CheckFilters, key: ListKey | 'status'): Promise<ValueSet> {
+  if (filters.refused) return { values: [] }
+  const where = await whereFor(db, withoutColumn(filters, key))
+  const ids = (await db.check.findMany({ where, select: { id: true } })).map((r) => r.id)
+  if (ids.length === 0) return { values: [] }
+  const limit = VALUE_LIST_LIMIT + 1
+  let rows: { v: string }[]
+  if (key === 'status') {
+    rows = await db.$queryRaw<{ v: string }[]>`
+      SELECT DISTINCT CASE WHEN c."status" = 'RELEASED' AND c."clearingStatus" = 'CLEARED' THEN 'CLEARED' ELSE c."status"::text END AS v
+        FROM "Check" c WHERE c."id" = ANY(${ids}::text[])`
+  } else if (SCALAR_SQL[key]) {
+    rows = await db.$queryRaw<{ v: string }[]>`
+      SELECT DISTINCT ${SCALAR_SQL[key]!} AS v FROM "Check" c WHERE c."id" = ANY(${ids}::text[]) LIMIT ${limit}`
+  } else {
+    const set = SET_SQL[key]!
+    rows = await db.$queryRaw<{ v: string }[]>`
+      SELECT v FROM (
+        SELECT DISTINCT s.x AS v FROM "Check" c CROSS JOIN LATERAL (${set}) s WHERE c."id" = ANY(${ids}::text[]) AND s.x <> ''
+        UNION
+        SELECT '' AS v FROM "Check" c WHERE c."id" = ANY(${ids}::text[]) AND NOT EXISTS (SELECT 1 FROM (${set}) s WHERE s.x <> '')
+      ) t LIMIT ${limit}`
+  }
+  const values = rows.map((r) => r.v)
+  return values.length > VALUE_LIST_LIMIT ? { values: values.slice(0, VALUE_LIST_LIMIT), truncated: true } : { values }
+}
+
 /** `buildWhere`, plus the database-backed steps: the search's Acumatica-PO arm and the APV/PO column filters. Every query that can carry a search or column filters goes through this. */
 async function whereFor(db: Db, filters: CheckFilters): Promise<Prisma.CheckWhereInput> {
   if (filters.refused) return buildWhere(filters)
@@ -681,7 +811,11 @@ async function whereFor(db: Db, filters: CheckFilters): Promise<Prisma.CheckWher
   const extraSearch: Prisma.CheckWhereInput[] = q ? [{ id: { in: await idsWithAcumaticaPo(db, q) } }] : []
   const where = buildWhere(filters, extraSearch)
   const ids = await arrayContainsIds(db, filters)
-  return ids === null ? where : { AND: [where, { id: { in: ids } }] }
+  const listed = await valueListIds(db, filters)
+  const and = [where]
+  if (ids !== null) and.push({ id: { in: ids } })
+  if (listed !== null) and.push({ id: { in: listed } })
+  return and.length === 1 ? where : { AND: and }
 }
 
 // All bills, not just the first: search matches APV/PO across every bill on
@@ -931,6 +1065,8 @@ export type CheckTableRow = {
   isCheque: boolean
   /** Finance marked it STALED (2026-10-06); shown as a tag beside the status. */
   isStale: boolean
+  /** When it was marked READY FOR RELEASE here; null when no one recorded it (the catch-up scripts wrote none). */
+  readyAt: Date | null
   availablePickupDate: Date | null
   /** When the release was recorded here; null for every release that was not. */
   releasedAt: Date | null
@@ -1004,6 +1140,7 @@ export function toTableRow(r: CheckRow): CheckTableRow {
     eligibility: r.eligibility,
     isCheque: r.isCheque,
     isStale: r.isStale,
+    readyAt: r.readyAt,
     availablePickupDate: r.availablePickupDate,
     releasedAt: r.releasedAt,
     statedReleaseDate: r.statedReleaseDate,

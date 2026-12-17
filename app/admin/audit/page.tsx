@@ -63,10 +63,12 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         </label>
         <select name="action" defaultValue={filters.action ?? ''} className={FIELD}>
           <option value="">ANY ACTION</option>
+          {filters.action?.includes(',') && <option value={filters.action}>{filters.action.split(',').length} TICKED IN THE TABLE</option>}
           {actions.map((a) => <option key={a} value={a}>{actionWords(a)}</option>)}
         </select>
         <select name="user" defaultValue={filters.userId ?? ''} className={FIELD}>
           <option value="">ANY USER</option>
+          {filters.userId?.includes(',') && <option value={filters.userId}>{filters.userId.split(',').length} TICKED IN THE TABLE</option>}
           {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
         </select>
         <input name="check" defaultValue={filters.checkNumber ?? ''} placeholder="CHECK NUMBER (exact)" className={`${FIELD} w-48`} />
@@ -79,7 +81,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <p className="text-xs font-medium tracking-wide text-slate-600">
-            {total.toLocaleString('en-PH')} ROW{total === 1 ? '' : 'S'} · {describeAuditFilters(filters, { user: users.find((u) => u.id === filters.userId)?.name })}
+            {total.toLocaleString('en-PH')} ROW{total === 1 ? '' : 'S'} · {describeAuditFilters(filters, { user: filters.userId?.split(',').map((id) => users.find((u) => u.id === id)?.name ?? id).join(', ') })}
             {cursor ? ' · CONTINUED' : ''}
           </p>
           {/* The CHECK filter goes through the join, and 17,087 rows belong to

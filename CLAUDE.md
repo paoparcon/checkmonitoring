@@ -368,6 +368,30 @@ there. The filter-box row and COLUMNS chooser are gone; their values ride as hid
 bar's form. Audit does not sort (its keyset is newest first). Left alone: print (including the printed transmittal sheet), the forecast
 matrix, the planned-outflow list.
 
+**Every table's header menu is Excel's AutoFilter (2026-12-17, user: "All modules on this portal should
+have a excel like filter").** `components/table-kit/HeaderMenu.tsx`: Sort A to Z / Z to A (Smallest/Largest,
+Oldest/Newest), Clear Filter From "X", Text / Number / Date Filters (the old conditions, folded), a Search
+box, (Select All), the column's own values ticked, (Blanks) last; a date column lists them as Excel's
+year › month › day tree. Values are listed under every OTHER column's filter, as Excel does. A ticked list
+is a value-list needle (`lib/table-kit/values.ts`): `$[...]` keep these, `![...]` all but these, JSON, the
+shorter one written; all ticked is no filter; OK is refused with nothing ticked. A `multi` enum (the main
+list's STATUS, Audit's WHO and ACTION — now comma lists in `lib/audit-query.ts`) still writes `=a,b`.
+**Client tables** (`KitTable`, AGING, OTHER PAYMENTS, TRANSMITTAL, APPROVALS) list values with
+`distinctValues` over the rows in hand. **The main check list** pages 200 at a time, so its values come
+from `GET /api/checks/column-values?col=<key>&<the list's own parameters>` (session-guarded, 401 first,
+at most 10,000 values) → `distinctColumnValues` in `lib/queries.ts`, and a ticked list rides as
+`f.list.<key>` (`LIST_KEYS`, part of `F_PARAMS`, so export, print, SIGN ALL and RELEASE ALL's refusal all
+see it) → `valueListIds`, SQL over the same expression the values were read from (`SCALAR_SQL` /
+`SET_SQL`: days in Manila, amount as `numeric::text`, BANK the book-else-label rule, APV and PO one value
+each). One ticked COMPANY or BANK is still written as `company=` / `cashAccount=`. An unreadable list
+refuses (`NOT A VALUE LIST`). Not on the kit and left alone: print, the forecast matrix, upload previews
+and the book-figures form.
+**READY ON (same day, user: "CHECKS READY FOR RELEASE SHOULD HAVE COLUMN, WHEN DOES THE CHECKS UPLOADED AS
+READY FOR RELEASE")** is a list column over `Check.readyAt` — written by `markReadyForRelease` (by hand, the
+`/admin/import` upload, or on approval, when it is the approval's time). Date and time on screen, Manila day
+in the filter (`f.readyAtFrom/To`, `f.list.readyAt`), sort `readyAt`, and the export's LAST column so no
+earlier column moves. Blank for checks readied by the one-off catch-up scripts, which wrote no time.
+
 **`/signup` is public and creates INACTIVE accounts only** (2026-10-09, spec
 `2026-10-09-self-registration-design.md`, §11 for what changed in review). A registration sets
 `User.pendingSince`; PENDING is `!active && pendingSince !== null` (`isPending`, `lib/admin/users.ts`,

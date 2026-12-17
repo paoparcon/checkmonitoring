@@ -2,6 +2,10 @@ import { amountToCentavos } from '@/lib/transmittal'
 import { isIsoDay } from '@/lib/domain/details'
 import { FILTER_MESSAGES, parseAmountBound } from '@/lib/column-filters'
 import { RANGE_OPS, type KitColumn, type KitFilters, type KitSort, type RangeOp } from './types'
+import {
+  LIST_MESSAGE, VALUE_LIST_LIMIT, humanList, isListNeedle, listMatches, normaliseValue, parseListNeedle, sortValues,
+  type ValueSet,
+} from './values'
 
 /**
  * Matching and ordering for the table kit (spec 2026-10-13). Pure and
@@ -11,6 +15,7 @@ import { RANGE_OPS, type KitColumn, type KitFilters, type KitSort, type RangeOp 
  *   text    the typed text, "contains"
  *   enum    "=<value>", exact
  *   range   "~<op>:<a>[:<b>]" for date and amount columns
+ *   list    "$[...]" / "![...]", any column — Excel's checklist (`./values`)
  * A needle that cannot be read REFUSES the whole table (`applyKit` returns
  * nothing), never widens it — the rule the dashboard's filters already follow.
  */
@@ -48,6 +53,7 @@ const boundCentavos = (v: string): bigint | null => {
 
 export function needleError(column: KitColumn, needle: string): string | null {
   const n = needle.trim()
+  if (isListNeedle(n)) return parseListNeedle(n) ? null : LIST_MESSAGE
   if (!n || !isRange(column)) return null
   const r = parseRangeNeedle(n)
   const message = column.kind === 'date' ? FILTER_MESSAGES.day : FILTER_MESSAGES.amount
@@ -81,6 +87,10 @@ function compareBy<T>(op: RangeOp, x: T, a: T | null, b: T | null, lt: (p: T, q:
 export function matches(column: KitColumn, value: string | null, needle: string): boolean {
   const n = needle.trim()
   if (!n) return true
+  if (isListNeedle(n)) {
+    const list = parseListNeedle(n)
+    return list !== null && listMatches(list, normaliseValue(column, value))
+  }
   if (column.kind === 'date') {
     const r = parseRangeNeedle(n)
     const d = value?.trim().slice(0, 10) ?? ''
@@ -140,6 +150,28 @@ export function applyKit<R>(
     .map(([r]) => r)
 }
 
+/**
+ * The values a column's checklist offers, as Excel's AutoFilter does: the
+ * distinct values of the rows every OTHER column's filter leaves, so the list
+ * never offers a value that would match nothing. An unreadable other filter
+ * leaves no rows, as it leaves the table.
+ */
+export function distinctValues<R>(
+  rows: readonly R[],
+  columns: readonly KitColumn[],
+  valueOf: (row: R, key: string) => string | null,
+  filters: KitFilters,
+  key: string,
+): ValueSet {
+  const column = columns.find((c) => c.key === key)
+  if (!column) return { values: [] }
+  const others = { ...filters, [key]: '' }
+  const seen = new Set<string>()
+  for (const r of applyKit(rows, columns, valueOf, others, null)) seen.add(normaliseValue(column, valueOf(r, key)))
+  const sorted = sortValues(column, seen)
+  return sorted.length > VALUE_LIST_LIMIT ? { values: sorted.slice(0, VALUE_LIST_LIMIT), truncated: true } : { values: sorted }
+}
+
 const MANILA_MS = 8 * 60 * 60 * 1000
 
 /** The Manila calendar day of an instant. */
@@ -174,6 +206,10 @@ const OP_WORD: Record<Exclude<RangeOp, 'between'>, string> = { eq: '=', ne: '≠
 /** A chip's text for a needle. */
 export function humanNeedle(column: KitColumn, needle: string): string {
   const n = needle.trim()
+  if (isListNeedle(n)) {
+    const list = parseListNeedle(n)
+    return list ? humanList(column, list) : n
+  }
   const r = isRange(column) ? parseRangeNeedle(n) : null
   if (r) {
     if (r.op !== 'between') return `${OP_WORD[r.op]} ${r.a}`

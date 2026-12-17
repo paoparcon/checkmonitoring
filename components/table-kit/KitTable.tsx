@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react'
 import type { KitColumn, KitSort } from '@/lib/table-kit/types'
-import { applyKit, needleError } from '@/lib/table-kit/match'
+import { applyKit, distinctValues, needleError } from '@/lib/table-kit/match'
 import { setWidth, visibleColumns, widthStyle } from '@/lib/table-kit/layout'
 import { useTableLayout } from './useTableLayout'
 import { KitHeaderRow } from './KitHeaderRow'
@@ -98,6 +98,7 @@ export function KitTable({
           <thead className={headClassName}>
             <KitHeaderRow
               columns={visible} widths={layout.widths} sort={sort} filters={filters} errors={errors} cellClassName={cellClassName}
+              values={(key) => () => distinctValues(data, columns, (r, k) => r.values[k] ?? null, filters, key)}
               onSort={(key, dir) => setSort(dir ? { key, dir } : null)}
               onFilter={(key, n) => setFilters((f) => ({ ...f, [key]: n }))}
               onResize={(key, w) => preview(setWidth(layout, key, w))}

@@ -28,6 +28,7 @@ function row(overrides: Partial<CheckTableRow> = {}): CheckTableRow {
     eligibility: 'SUPPLIER',
     isCheque: true,
     isStale: false,
+    readyAt: null,
     availablePickupDate: new Date(Date.UTC(2026, 8, 3)),
     releasedAt: null,
     statedReleaseDate: null,
@@ -135,12 +136,12 @@ describe('CHECK REGISTER — the title block', () => {
 })
 
 describe('CHECK REGISTER — the header row', () => {
-  it('carries the eleven agreed columns, in order', async () => {
+  it('carries the twelve agreed columns, in order (READY ON last, 2026-12-17)', async () => {
     const ws = (await readBack(input())).getWorksheet(REGISTER_SHEET)!
     const header = ws.getRow(HEADER_ROW)
     expect(REGISTER_HEADERS).toEqual([
       'CHECK NUMBER', 'APV NUMBER', 'PO NUMBER', 'SUPPLIER NAME', 'COMPANY', 'BANK',
-      'CHECK DATE', 'AMOUNT', 'STATUS', 'DATE RELEASED', 'PAYMENT REFERENCE',
+      'CHECK DATE', 'AMOUNT', 'STATUS', 'DATE RELEASED', 'PAYMENT REFERENCE', 'READY ON',
     ])
     expect(REGISTER_HEADERS.map((_, i) => header.getCell(i + 1).value)).toEqual([...REGISTER_HEADERS])
   })
@@ -199,7 +200,7 @@ describe('CHECK REGISTER — the header row', () => {
 
   it('carries an autofilter over the header and the data, but not the totals', async () => {
     const ws = (await readBack(input({ rows: [row(), row({ id: 'c2' })] }))).getWorksheet(REGISTER_SHEET)!
-    expect(autoFilterRef(ws)).toBe(`A${HEADER_ROW}:K${HEADER_ROW + 2}`)
+    expect(autoFilterRef(ws)).toBe(`A${HEADER_ROW}:L${HEADER_ROW + 2}`)
   })
 })
 

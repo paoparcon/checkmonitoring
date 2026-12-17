@@ -1,5 +1,6 @@
 import { isIsoDay } from '@/lib/domain/details'
 import { parseRangeNeedle, rangeNeedle, shiftDay } from './match'
+import { isListNeedle, parseListNeedle } from './values'
 import type { RangeOp } from './types'
 
 /**
@@ -11,21 +12,45 @@ import type { RangeOp } from './types'
  * can be read, and refuses if not.
  */
 
+/**
+ * `list`: the parameter that carries the column's Excel value list, the
+ * needle itself (`$[...]` / `![...]`, `./values`). A column holds one filter,
+ * so writing the list clears the condition's parameters and the other way
+ * round. Absent: the page's server cannot read a value list for that column.
+ */
 export type Binding =
-  | { kind: 'text'; param: string }
-  | { kind: 'enum'; param: string }
-  | { kind: 'range'; from: string; to: string; unit: 'day' | 'amount' }
+  | { kind: 'text'; param: string; list?: string }
+  | { kind: 'enum'; param: string; list?: string }
+  | { kind: 'range'; from: string; to: string; unit: 'day' | 'amount'; list?: string }
 
 /** "Does Not Equal" has no From/To; strict bounds on amounts have no Min/Max. */
 export const SERVER_DAY_OPS: readonly RangeOp[] = ['eq', 'gt', 'ge', 'lt', 'le', 'between']
 export const SERVER_AMOUNT_OPS: readonly RangeOp[] = ['eq', 'ge', 'le', 'between']
 
 export function bindingParams(b: Binding): string[] {
-  return b.kind === 'range' ? [b.from, b.to] : [b.param]
+  const own = b.kind === 'range' ? [b.from, b.to] : [b.param]
+  return b.list ? [...own, b.list] : own
 }
 
 export function needleToParams(b: Binding, needle: string): Record<string, string> {
   const n = needle.trim()
+  if (isListNeedle(n)) {
+    const cleared = Object.fromEntries((b.kind === 'range' ? [b.from, b.to] : [b.param]).map((p) => [p, '']))
+    // A single value kept on an enum is its old one-value parameter, so a link
+    // to COMPANY = STK stays the URL it always was (TOTALS reads `company`).
+    const list = parseListNeedle(n)
+    if (b.kind === 'enum' && list?.mode === 'in' && list.values.length === 1 && list.values[0] !== '') {
+      return { [b.param]: list.values[0], ...(b.list ? { [b.list]: '' } : {}) }
+    }
+    // A page that cannot read a list gets it in the condition's parameter, to refuse — never dropped.
+    if (!b.list) return b.kind === 'range' ? { [b.from]: n, [b.to]: '' } : { [b.param]: n }
+    return { ...cleared, [b.list]: n }
+  }
+  if (b.list) return { ...conditionParams(b, n), [b.list]: '' }
+  return conditionParams(b, n)
+}
+
+function conditionParams(b: Binding, n: string): Record<string, string> {
   if (b.kind === 'text') return { [b.param]: n }
   if (b.kind === 'enum') return { [b.param]: n.replace(/^=/, '') }
   if (!n) return { [b.from]: '', [b.to]: '' }
@@ -52,6 +77,8 @@ export function needleToParams(b: Binding, needle: string): Record<string, strin
 }
 
 export function paramsToNeedle(b: Binding, values: Readonly<Record<string, string>>): string {
+  const listed = b.list ? values[b.list]?.trim() ?? '' : ''
+  if (listed) return listed
   if (b.kind === 'text') return values[b.param]?.trim() ?? ''
   if (b.kind === 'enum') {
     const v = values[b.param]?.trim() ?? ''
